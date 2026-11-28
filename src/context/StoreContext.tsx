@@ -202,7 +202,7 @@ const PACHIN_PRODUCT_PURGE_IDS = [
 const PACHIN_SUBPAGE_PURGE_SET = new Set(PACHIN_SUBPAGE_PURGE_IDS);
 const PACHIN_PRODUCT_PURGE_SET = new Set(PACHIN_PRODUCT_PURGE_IDS);
 const GRAFFIATO_CATALOG_IDS = ['catlg_graffiato_laser_6', 'catlg_graffiato_classic_6'];
-const FUTEC_CATALOG_IDS = ['catlg_futec_newtec_2025', 'catlg_ps_mlkawy_2026'];
+const FUTEC_CATALOG_IDS = ['catlg_futec_newtec_2025', 'catlg_ps_artec_2026'];
 
 const CLOUD_AUTH_REQUIRED_MSG =
   'لم يتم الحفظ في السحابة: يرجى تسجيل الدخول بحساب المالك عبر "تسجيل دخول السحابة" أعلى اللوحة لإتمام التعديل والحذف النهائي.';
@@ -435,9 +435,19 @@ function readLocalSnapshot(): LocalSnapshotState {
       let cleanProducts = shouldPurgeDemo
         ? rawProducts.filter((p) => !DEMO_PRODUCT_IDS.includes(p.id))
         : rawProducts;
-      let cleanCatalogs = shouldPurgeDemo
+      let cleanCatalogs = (shouldPurgeDemo
         ? rawCatalogs.filter((k) => !DEMO_CATALOG_IDS.includes(k.id))
-        : rawCatalogs;
+        : rawCatalogs
+      ).map((c) =>
+        c.id === 'catlg_ps_mlkawy_2026' || (c.title || '').includes('ملكاوي')
+          ? {
+              ...c,
+              id: c.id === 'catlg_ps_mlkawy_2026' ? 'catlg_ps_artec_2026' : c.id,
+              title: (c.title || '').replace(/ملكاوي(\s*جروب)?/gi, 'ARTEC').trim(),
+              notes: (c.notes || '').replace(/ملكاوي(\s*جروب)?/gi, 'ARTEC').trim(),
+            }
+          : c
+      );
 
       if (shouldSeedGlcPlatineCatalog) {
         const existingCatIds = new Set(cleanCatalogs.map((c) => c.id));
@@ -849,7 +859,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           setCloudProducts((prodRes.data as DbRow[]).map(mapProductFromDb));
         }
         if (catlgRes.data) {
-          setCloudCatalogs((catlgRes.data as DbRow[]).map(mapCatalogFromDb));
+          setCloudCatalogs(
+            (catlgRes.data as DbRow[])
+              .map(mapCatalogFromDb)
+              .map((c) =>
+                c.id === 'catlg_ps_mlkawy_2026' || (c.title || '').includes('ملكاوي')
+                  ? {
+                      ...c,
+                      id: c.id === 'catlg_ps_mlkawy_2026' ? 'catlg_ps_artec_2026' : c.id,
+                      title: (c.title || '').replace(/ملكاوي(\s*جروب)?/gi, 'ARTEC').trim(),
+                      notes: (c.notes || '').replace(/ملكاوي(\s*جروب)?/gi, 'ARTEC').trim(),
+                    }
+                  : c
+              )
+          );
         }
         setIsLiveSynced(true);
       } catch (error) {

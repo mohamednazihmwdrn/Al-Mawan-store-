@@ -17,7 +17,7 @@ export default defineConfig(() => {
           id: '/',
           name: 'الموان للحدايد والبويات ولوازم المعمار',
           short_name: 'الموان',
-          description: 'متجر الموان للعدد الأصلية، الدهانات، كمبيوتر الألوان، ومستلزمات المعمار.',
+          description: 'متجر الموان للعدد الأصلية، الدهانات، الكتالوجات، ومستلزمات المعمار.',
           theme_color: '#061638',
           background_color: '#061638',
           display: 'standalone',
@@ -52,6 +52,20 @@ export default defineConfig(() => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff,woff2}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [
+            {
+              urlPattern: /\/assets\/decor\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'mowan-decor-catalogs-cache',
+                expiration: {
+                  maxEntries: 1800,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',

@@ -758,7 +758,7 @@ export const OwnerSiteSettingsTab: React.FC<{
                 ['categories', 'دوائر الأقسام الرئيسية'],
                 ['brands', 'قسم العلامات التجارية'],
                 ['contact', 'قسم التواصل والرسائل'],
-                ['colorStudio', 'أداة كمبيوتر الألوان'],
+                ['colorStudio', 'قسم الكتالوجات والألوان والديكور'],
               ] as const
             ).map(([key, label]) => (
               <label

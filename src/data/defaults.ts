@@ -123,7 +123,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
   ...MULTI_BRAND_CATEGORIES,
   {
     id: 'cat_paints',
-    name: 'دهانات وكمبيوتر الألوان',
+    name: 'دهانات ومستلزمات التلوين',
     description: 'جوتن، سايبس، سكيب وميدو بتلوين كمبيوتر فوري',
     imageUrl: productJotunImg,
     sortOrder: 7,
@@ -347,14 +347,14 @@ export const DEFAULT_CATALOGS: ColorCatalog[] = [
       'الكتالوج الرسمي الكامل لفيوتك نيوتك 2025: كرانيش أسقف، بيت نور، بانوهات وأبواب، وزر، زوايا، بديل خشب WP، ألواح 3D، صرر أسقف R، كابولي وأعمدة، وواجهات خارجية.',
   },
   {
-    id: 'catlg_ps_mlkawy_2026',
-    title: 'كتالوج بانوهات وكرانيش ووزر PS ملكاوي جروب 2026 (20 كود RT)',
-    brand: 'PS ملكاوي',
+    id: 'catlg_ps_artec_2026',
+    title: 'كتالوج بانوهات وكرانيش ووزر PS ARTEC (20 كود RT)',
+    brand: 'PS ARTEC',
     fileType: 'pdf',
     fileUrl: '/assets/aistudio/____________________________PS_ac066f9d.pdf',
     attachments: [
       {
-        id: 'att_ps_mlkawy_2026_pdf',
+        id: 'att_ps_artec_2026_pdf',
         type: 'pdf',
         url: '/assets/aistudio/____________________________PS_ac066f9d.pdf',
         name: 'كتالوج بانوهات وكرانيش ووزر PS.pdf',

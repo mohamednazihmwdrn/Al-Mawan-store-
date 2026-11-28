@@ -174,7 +174,7 @@ export const OwnerBannersTab: React.FC<{
             <option value="none">للعرض فقط (غير قابل للضغط)</option>
             <option value="whatsapp">الانتقال إلى مراسلة واتساب</option>
             <option value="category">الانتقال إلى قسم معين</option>
-            <option value="color_studio">فتح استوديو كمبيوتر الألوان</option>
+            <option value="color_studio">فتح صفحة الكتالوجات والألوان</option>
           </select>
 
           {actionType === 'category' && (
@@ -268,7 +268,7 @@ export const OwnerBannersTab: React.FC<{
                         : b.actionType === 'whatsapp'
                           ? 'مراسلة واتساب'
                           : b.actionType === 'color_studio'
-                            ? 'كمبيوتر الألوان'
+                            ? 'الكتالوجات'
                             : 'انتقال لقسم'}
                     </span>
                   </div>
@@ -860,7 +860,7 @@ export const OwnerCatalogsTab: React.FC<{
         !editingId
       );
       resetForm();
-      setSavedNotice('تم نشر الكتالوج وجميع مرفقاته في كمبيوتر الألوان بنجاح');
+      setSavedNotice('تم نشر الكتالوج وجميع مرفقاته في قسم الكتالوجات بنجاح');
       window.setTimeout(() => setSavedNotice(''), 3500);
     } catch (err) {
       requireAuthToast(err instanceof Error ? err.message : 'تعذر حفظ الكتالوج');
@@ -883,8 +883,8 @@ export const OwnerCatalogsTab: React.FC<{
             <FileText className="w-5 h-5 text-amber-600" />
             <h3 className="text-base font-extrabold text-slate-900">
               {editingId
-                ? 'تعديل منتج / كتالوج كمبيوتر الألوان'
-                : 'إضافة منتج أو كتالوج ألوان (صور متعددة أو ملفات PDF متعددة)'}
+                ? 'تعديل منتج / كتالوج في قسم الكتالوجات'
+                : 'إضافة منتج أو كتالوج (صور متعددة أو ملفات PDF متعددة)'}
             </h3>
           </div>
           {editingId && (
@@ -1072,7 +1072,7 @@ export const OwnerCatalogsTab: React.FC<{
             ? 'جاري الحفظ والنشر...'
             : editingId
               ? 'حفظ تعديلات المنتج وجميع مرفقاته'
-              : 'نشر المنتج والمرفقات في قسم كمبيوتر الألوان'}
+              : 'نشر المنتج والمرفقات في قسم الكتالوجات'}
         </button>
       </form>
 
@@ -1081,7 +1081,7 @@ export const OwnerCatalogsTab: React.FC<{
           <FileText className="w-10 h-10 mx-auto text-slate-300" />
           <p className="text-sm font-bold text-slate-700">لا توجد كتالوجات مرفقة حالياً</p>
           <p className="text-xs text-slate-500">
-            أضف كتالوجات الألوان (صور متعددة أو ملفات PDF متعددة) من النموذج أعلاه لتظهر للعملاء في كمبيوتر الألوان.
+            أضف كتالوجات الألوان والديكور (صور متعددة أو ملفات PDF متعددة) من النموذج أعلاه لتظهر للعملاء في قسم الكتالوجات.
           </p>
         </div>
       ) : (

@@ -9,6 +9,7 @@ import {
   FileText,
   Images,
   Lamp,
+  Layers,
   Maximize2,
   MessageCircle,
   Paintbrush,
@@ -21,6 +22,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { matchesSearchQuery } from '../lib/searchUtils';
+import { DecorImg } from '../lib/decorAssetPack';
 import { VoiceSearchInput } from './VoiceSearchInput';
 import {
   GLC_COLOR_FAMILIES,
@@ -79,14 +81,27 @@ import {
   MOULDING_FINISH_TINTS,
   MOULDING_WALL_BACKDROPS,
   MouldingProfileItem,
-  PS_MLKAWY_CATEGORIES,
-  PS_MLKAWY_PDF_URL,
-  PS_MLKAWY_PROFILES,
+  PS_ARTEC_CATEGORIES,
+  PS_ARTEC_PDF_URL,
+  PS_ARTEC_PROFILES,
 } from '../data/futecCatalogs';
+import {
+  DECOR_CATEGORIES,
+  DECOR_CATEGORY_BY_BRAND_ID,
+  DECOR_ITEMS,
+  DecorBrandId,
+  DecorCatalogItem,
+} from '../data/decorCatalogs';
+import {
+  WALLPAPER_ALBUMS,
+  WALLPAPER_ITEMS,
+  WallpaperItem,
+} from '../data/wallpaperCatalogs';
 import { useStore } from '../context/StoreContext';
 import { Product } from '../types/store';
 import { trackAnalyticsEvent } from '../lib/analytics';
 import {
+  DecorPreviewSpec,
   GlcWallPreview,
   MouldingPreviewSpec,
   RoomSceneType,
@@ -106,7 +121,47 @@ export type ColorStudioBrand =
   | 'graffiato_laser'
   | 'graffiato_classic'
   | 'futec_newtec'
-  | 'ps_mlkawy';
+  | 'ps_artec'
+  | 'wallpapers'
+  | DecorBrandId;
+
+const ALL_COLOR_STUDIO_BRANDS: readonly ColorStudioBrand[] = [
+  'glc',
+  'jotun',
+  'sipes',
+  'scib',
+  'cmb',
+  'saveto',
+  'graffiato_laser',
+  'graffiato_classic',
+  'futec_newtec',
+  'ps_artec',
+  'wallpapers',
+  'decor_wood_mdf',
+  'decor_wood_ps',
+  'decor_wood_pvc',
+  'decor_marble',
+  'decor_stone',
+  'decor_chipboard',
+  'decor_pvc_boxes',
+  'decor_angles',
+  'decor_plants',
+  'decor_stencils',
+  'decor_stickers',
+  'decor_tools',
+];
+
+function isDecorBrandId(brand: ColorStudioBrand): brand is DecorBrandId {
+  return brand.startsWith('decor_');
+}
+
+function buildBrandMap<T>(resolver: (brand: ColorStudioBrand) => T): Record<ColorStudioBrand, T> {
+  const rec = {} as Record<ColorStudioBrand, T>;
+  for (const b of ALL_COLOR_STUDIO_BRANDS) {
+    rec[b] = resolver(b);
+  }
+  return rec;
+}
 
 interface GlcColorStudioPageProps {
   activeBrand: ColorStudioBrand;
@@ -144,6 +199,23 @@ interface NormalizedBase {
   finish: WallFinishType;
   finishLabelAr: string;
   grade?: GraffiatoTextureGrade;
+}
+
+interface CatalogSearchMatch {
+  key: string;
+  kind: 'catalog' | 'album' | 'paint' | 'moulding' | 'wallpaper' | 'decor';
+  brand: ColorStudioBrand;
+  badgeAr: string;
+  code: string;
+  titleAr: string;
+  subtitleAr: string;
+  swatchHex?: string;
+  imageUrl?: string;
+  familyFilter?: string;
+  shade?: NormalizedShade;
+  moulding?: MouldingProfileItem;
+  wallpaper?: WallpaperItem;
+  decor?: DecorCatalogItem;
 }
 
 const GLC_SIZE_OPTIONS = [
@@ -382,6 +454,36 @@ const PS_BASES: NormalizedBase[] = [
   },
 ];
 
+const WALLPAPER_BASES: NormalizedBase[] = [
+  {
+    id: 'wp_vinyl_5m',
+    nameAr: 'ورق حائط فينيل قابل للغسيل (رول 5 م²)',
+    finish: 'matt',
+    finishLabelAr: 'يُركب بغراء مخصص مع فواصل غير مرئية',
+  },
+  {
+    id: 'wp_vinyl_15m',
+    nameAr: 'ورق حائط فينيل ألترا جامبو (رول 15 م²)',
+    finish: 'silk',
+    finishLabelAr: 'عالي السماكة لتغطية عيوب الحوائط',
+  },
+];
+
+const DECOR_BASES: NormalizedBase[] = [
+  {
+    id: 'decor_panel_std',
+    nameAr: 'توريد خامات الديكور الأصلية المعتمدة',
+    finish: 'matt',
+    finishLabelAr: 'مقاوم للرطوبة والحرارة وسريع التركيب',
+  },
+  {
+    id: 'decor_with_install',
+    nameAr: 'توريد + سيليكون عظم ومستلزمات التركيب',
+    finish: 'semigloss',
+    finishLabelAr: 'مع زوايا التشطيب والفواصل المطابقة',
+  },
+];
+
 const FUTEC_SIZE_OPTIONS = [
   'بالعود (طول الكتالوج الرسمي 2م – 2.40م)',
   'باللوح / بالقطعة',
@@ -394,6 +496,18 @@ const PS_SIZE_OPTIONS = [
   'توريد كمية مقاولات / شقة كاملة',
 ] as const;
 
+const WALLPAPER_SIZE_OPTIONS = [
+  '1 رول (يغطي مساحة الحائط حسب المقاس)',
+  '2 – 4 رولات (غرفة متكاملة)',
+  '5 رولات فأكثر (توريد شقة كاملة)',
+] as const;
+
+const DECOR_SIZE_OPTIONS = [
+  'باللوح / بالعود / بالقطعة',
+  'حساب الكمية بالمتر المربع للحائط',
+  'توريد كامل مع الاكسسوار واللصق',
+] as const;
+
 const ALL_ROOM_SCENES: ReadonlyArray<{ id: RoomSceneType; label: string }> = [
   { id: 'salon', label: 'صالون' },
   { id: 'living', label: 'ركنة/معيشة' },
@@ -403,6 +517,33 @@ const ALL_ROOM_SCENES: ReadonlyArray<{ id: RoomSceneType; label: string }> = [
   { id: 'bathroom', label: 'حمام' },
   { id: 'wall', label: 'حيطة' },
   { id: 'exterior', label: 'واجهة' },
+];
+
+const CATALOG_INDEX_META: ReadonlyArray<{
+  brand: ColorStudioBrand;
+  titleAr: string;
+  keywords: string;
+  count: number;
+  hex: string;
+}> = [
+  { brand: 'glc', titleAr: 'GLC بلاتين', keywords: 'دهانات جي ال سي بلاتين', count: GLC_NORMALIZED_SHADES.length, hex: '#EAB308' },
+  { brand: 'jotun', titleAr: 'جوتن JOTUN', keywords: 'دهانات جوتن فينوماستيك', count: JOTUN_NORMALIZED_SHADES.length, hex: '#1E40AF' },
+  { brand: 'sipes', titleAr: 'سايبس SIPES', keywords: 'دهانات سايبس لاكيه جرافياتو', count: SIPES_NORMALIZED_SHADES.length, hex: '#DC2626' },
+  { brand: 'scib', titleAr: 'سكيب SCIB', keywords: 'دهانات سكيب', count: SCIB_NORMALIZED_SHADES.length, hex: '#0284C7' },
+  { brand: 'cmb', titleAr: 'CMB كيماويات', keywords: 'كيماويات البناء الحديث مارمكس', count: CMB_NORMALIZED_SHADES.length, hex: '#059669' },
+  { brand: 'saveto', titleAr: 'سافيتو SAVETO', keywords: 'سافياتو واجهات جرافياتو', count: SAVETO_NORMALIZED_SHADES.length, hex: '#B45309' },
+  { brand: 'graffiato_laser', titleAr: 'جرافيـاتو ليزر', keywords: 'جرافيتو ليزر كيماستون واجهات', count: GRAFFIATO_LASER_SHADES.length, hex: '#D97706' },
+  { brand: 'graffiato_classic', titleAr: 'جرافيـاتو بدون ليزر', keywords: 'جرافيتو عادي جوتاشيلد ماربل', count: GRAFFIATO_CLASSIC_SHADES.length, hex: '#78716C' },
+  { brand: 'futec_newtec', titleAr: 'فيوتك NEWTEC 2025', keywords: 'فيوتك نيوتك كرانيش بانوهات صرر دوران', count: FUTEC_NEWTEC_PROFILES.length, hex: '#F59E0B' },
+  { brand: 'ps_artec', titleAr: 'بانوهات PS ARTEC', keywords: 'بانوهات كرانيش وزر بي اس ارتك', count: PS_ARTEC_PROFILES.length, hex: '#0EA5E9' },
+  { brand: 'wallpapers', titleAr: 'ورق الحائط (18 كتالوج)', keywords: 'ورق حائط جدران ألبومات اطفال ماربل', count: WALLPAPER_ITEMS.length, hex: '#8B5CF6' },
+  ...DECOR_CATEGORIES.map((c) => ({
+    brand: c.brandId,
+    titleAr: c.nameAr,
+    keywords: `${c.shortAr} ${c.subtitleAr}`,
+    count: c.count,
+    hex: c.swatchHex,
+  })),
 ];
 
 export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
@@ -419,19 +560,11 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
 }) => {
   const { config, products, submitInquiry } = useStore();
 
-  // Preserve filter, search & color selection independently per brand
-  const [familyByBrand, setFamilyByBrand] = useState<Record<ColorStudioBrand, string>>({
-    glc: 'all',
-    jotun: 'all',
-    sipes: 'all',
-    saveto: 'all',
-    scib: 'all',
-    cmb: 'all',
-    graffiato_laser: 'all',
-    graffiato_classic: 'all',
-    futec_newtec: 'all',
-    ps_mlkawy: 'all',
-  });
+  const [globalSearchQuery, setGlobalSearchQuery] = useState('');
+
+  const [familyByBrand, setFamilyByBrand] = useState<Record<ColorStudioBrand, string>>(() =>
+    buildBrandMap(() => 'all')
+  );
   const [graffiatoGradeFilter, setGraffiatoGradeFilter] = useState<
     'all' | GraffiatoTextureGrade
   >('all');
@@ -441,114 +574,97 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
   const [classicGradeFilter, setClassicGradeFilter] = useState<'all' | GraffiatoTextureGrade>(
     'all'
   );
-  const [searchByBrand, setSearchByBrand] = useState<Record<ColorStudioBrand, string>>({
-    glc: '',
-    jotun: '',
-    sipes: '',
-    saveto: '',
-    scib: '',
-    cmb: '',
-    graffiato_laser: '',
-    graffiato_classic: '',
-    futec_newtec: '',
-    ps_mlkawy: '',
-  });
+  const [searchByBrand, setSearchByBrand] = useState<Record<ColorStudioBrand, string>>(() =>
+    buildBrandMap(() => '')
+  );
   const [showAllJotun, setShowAllJotun] = useState(false);
   const [showAllScib, setShowAllScib] = useState(false);
+  const [showAllWallpapers, setShowAllWallpapers] = useState(false);
   const [boardLightbox, setBoardLightbox] = useState<{
     boards: GraffiatoBoardImage[];
     index: number;
   } | null>(null);
 
   const [selectedMouldingByBrand, setSelectedMouldingByBrand] = useState<
-    Record<'futec_newtec' | 'ps_mlkawy', MouldingProfileItem>
+    Record<'futec_newtec' | 'ps_artec', MouldingProfileItem>
   >(() => ({
     futec_newtec:
       FUTEC_NEWTEC_PROFILES.find((p) => p.code === 'K 217') || FUTEC_NEWTEC_PROFILES[0],
-    ps_mlkawy: PS_MLKAWY_PROFILES[0],
+    ps_artec: PS_ARTEC_PROFILES[0],
   }));
+  const [selectedWallpaper, setSelectedWallpaper] = useState<WallpaperItem>(() => WALLPAPER_ITEMS[0]);
+  const [selectedDecorByBrand, setSelectedDecorByBrand] = useState<
+    Record<DecorBrandId, DecorCatalogItem>
+  >(() => {
+    const rec = {} as Record<DecorBrandId, DecorCatalogItem>;
+    for (const cat of DECOR_CATEGORIES) {
+      rec[cat.brandId] =
+        DECOR_ITEMS.find((i) => i.brandId === cat.brandId) || DECOR_ITEMS[0];
+    }
+    return rec;
+  });
+
   const [mouldingWallHex, setMouldingWallHex] = useState<string>(MOULDING_WALL_BACKDROPS[0].hex);
   const [mouldingTrimHex, setMouldingTrimHex] = useState<string>(MOULDING_FINISH_TINTS[0].hex);
   const [mouldingCanvasMode, setMouldingCanvasMode] = useState<'room' | 'catalog_photo'>('room');
 
   const [primaryByBrand, setPrimaryByBrand] = useState<Record<ColorStudioBrand, NormalizedShade>>(
-    () => ({
-      glc:
-        GLC_NORMALIZED_SHADES.find((c) => c.code === 'Y21010') || GLC_NORMALIZED_SHADES[0],
-      jotun:
-        JOTUN_NORMALIZED_SHADES.find((c) => c.code === '7627') || JOTUN_NORMALIZED_SHADES[0],
-      sipes:
-        SIPES_NORMALIZED_SHADES.find((c) => c.code === 'S089') || SIPES_NORMALIZED_SHADES[0],
-      saveto:
-        SAVETO_NORMALIZED_SHADES.find((c) => c.code.includes('SAV-C03')) ||
-        SAVETO_NORMALIZED_SHADES[0],
-      scib:
-        SCIB_NORMALIZED_SHADES.find((c) => c.code === '9436') || SCIB_NORMALIZED_SHADES[0],
-      cmb:
-        CMB_NORMALIZED_SHADES.find((c) => c.code === '011') || CMB_NORMALIZED_SHADES[0],
-      graffiato_laser:
-        GRAFFIATO_LASER_SHADES.find((c) => c.code === '1016') || GRAFFIATO_LASER_SHADES[0],
-      graffiato_classic:
-        GRAFFIATO_CLASSIC_SHADES.find((c) => c.code === 'R 50') || GRAFFIATO_CLASSIC_SHADES[0],
-      futec_newtec: {
-        code: MOULDING_WALL_BACKDROPS[0].nameAr,
-        hex: MOULDING_WALL_BACKDROPS[0].hex,
-        familyId: 'corniches',
-        nameAr: MOULDING_WALL_BACKDROPS[0].nameAr,
-      },
-      ps_mlkawy: {
-        code: MOULDING_WALL_BACKDROPS[0].nameAr,
-        hex: MOULDING_WALL_BACKDROPS[0].hex,
-        familyId: 'panels',
-        nameAr: MOULDING_WALL_BACKDROPS[0].nameAr,
-      },
-    })
+    () =>
+      buildBrandMap((b) => {
+        if (b === 'glc') return GLC_NORMALIZED_SHADES.find((c) => c.code === 'Y21010') || GLC_NORMALIZED_SHADES[0];
+        if (b === 'jotun') return JOTUN_NORMALIZED_SHADES.find((c) => c.code === '7627') || JOTUN_NORMALIZED_SHADES[0];
+        if (b === 'sipes') return SIPES_NORMALIZED_SHADES.find((c) => c.code === 'S089') || SIPES_NORMALIZED_SHADES[0];
+        if (b === 'saveto') return SAVETO_NORMALIZED_SHADES.find((c) => c.code.includes('SAV-C03')) || SAVETO_NORMALIZED_SHADES[0];
+        if (b === 'scib') return SCIB_NORMALIZED_SHADES.find((c) => c.code === '9436') || SCIB_NORMALIZED_SHADES[0];
+        if (b === 'cmb') return CMB_NORMALIZED_SHADES.find((c) => c.code === '011') || CMB_NORMALIZED_SHADES[0];
+        if (b === 'graffiato_laser') return GRAFFIATO_LASER_SHADES.find((c) => c.code === '1016') || GRAFFIATO_LASER_SHADES[0];
+        if (b === 'graffiato_classic') return GRAFFIATO_CLASSIC_SHADES.find((c) => c.code === 'R 50') || GRAFFIATO_CLASSIC_SHADES[0];
+        return {
+          code: MOULDING_WALL_BACKDROPS[0].nameAr,
+          hex: MOULDING_WALL_BACKDROPS[0].hex,
+          familyId: 'default',
+          nameAr: MOULDING_WALL_BACKDROPS[0].nameAr,
+        };
+      })
   );
   const [compareByBrand, setCompareByBrand] = useState<Record<ColorStudioBrand, NormalizedShade>>(
-    () => ({
-      glc:
-        GLC_NORMALIZED_SHADES.find((c) => c.code === 'N03000') || GLC_NORMALIZED_SHADES[1],
-      jotun:
-        JOTUN_NORMALIZED_SHADES.find((c) => c.code === '1001') || JOTUN_NORMALIZED_SHADES[1],
-      sipes:
-        SIPES_NORMALIZED_SHADES.find((c) => c.code === '952') || SIPES_NORMALIZED_SHADES[1],
-      saveto:
-        SAVETO_NORMALIZED_SHADES.find((c) => c.code.includes('SAV-C01')) ||
-        SAVETO_NORMALIZED_SHADES[1],
-      scib:
-        SCIB_NORMALIZED_SHADES.find((c) => c.code === '7420') || SCIB_NORMALIZED_SHADES[1],
-      cmb:
-        CMB_NORMALIZED_SHADES.find((c) => c.code === '347') || CMB_NORMALIZED_SHADES[1],
-      graffiato_laser:
-        GRAFFIATO_LASER_SHADES.find((c) => c.code === '1002') || GRAFFIATO_LASER_SHADES[1],
-      graffiato_classic:
-        GRAFFIATO_CLASSIC_SHADES.find((c) => c.code === '6050') || GRAFFIATO_CLASSIC_SHADES[1],
-      futec_newtec: {
-        code: MOULDING_WALL_BACKDROPS[1].nameAr,
-        hex: MOULDING_WALL_BACKDROPS[1].hex,
-        familyId: 'corniches',
-        nameAr: MOULDING_WALL_BACKDROPS[1].nameAr,
-      },
-      ps_mlkawy: {
-        code: MOULDING_WALL_BACKDROPS[1].nameAr,
-        hex: MOULDING_WALL_BACKDROPS[1].hex,
-        familyId: 'panels',
-        nameAr: MOULDING_WALL_BACKDROPS[1].nameAr,
-      },
-    })
+    () =>
+      buildBrandMap((b) => {
+        if (b === 'glc') return GLC_NORMALIZED_SHADES.find((c) => c.code === 'N03000') || GLC_NORMALIZED_SHADES[1];
+        if (b === 'jotun') return JOTUN_NORMALIZED_SHADES.find((c) => c.code === '1001') || JOTUN_NORMALIZED_SHADES[1];
+        if (b === 'sipes') return SIPES_NORMALIZED_SHADES.find((c) => c.code === '952') || SIPES_NORMALIZED_SHADES[1];
+        if (b === 'saveto') return SAVETO_NORMALIZED_SHADES.find((c) => c.code.includes('SAV-C01')) || SAVETO_NORMALIZED_SHADES[1];
+        if (b === 'scib') return SCIB_NORMALIZED_SHADES.find((c) => c.code === '7420') || SCIB_NORMALIZED_SHADES[1];
+        if (b === 'cmb') return CMB_NORMALIZED_SHADES.find((c) => c.code === '347') || CMB_NORMALIZED_SHADES[1];
+        if (b === 'graffiato_laser') return GRAFFIATO_LASER_SHADES.find((c) => c.code === '1002') || GRAFFIATO_LASER_SHADES[1];
+        if (b === 'graffiato_classic') return GRAFFIATO_CLASSIC_SHADES.find((c) => c.code === '6050') || GRAFFIATO_CLASSIC_SHADES[1];
+        return {
+          code: MOULDING_WALL_BACKDROPS[1].nameAr,
+          hex: MOULDING_WALL_BACKDROPS[1].hex,
+          familyId: 'default',
+          nameAr: MOULDING_WALL_BACKDROPS[1].nameAr,
+        };
+      })
   );
 
   const [compareMode, setCompareMode] = useState(false);
   const [compareSlotTarget, setCompareSlotTarget] = useState<'primary' | 'compare'>('compare');
-  const [scene, setScene] = useState<RoomSceneType>(() =>
-    activeBrand === 'graffiato_laser' ||
-    activeBrand === 'graffiato_classic' ||
-    activeBrand === 'saveto'
-      ? 'exterior'
-      : activeBrand === 'futec_newtec' || activeBrand === 'ps_mlkawy'
-      ? 'salon'
-      : 'living'
-  );
+  const [scene, setScene] = useState<RoomSceneType>(() => {
+    if (
+      activeBrand === 'graffiato_laser' ||
+      activeBrand === 'graffiato_classic' ||
+      activeBrand === 'saveto' ||
+      activeBrand === 'decor_stone'
+    ) {
+      return 'exterior';
+    }
+    if (activeBrand === 'futec_newtec' || activeBrand === 'ps_artec' || activeBrand === 'decor_wood_ps') {
+      return 'salon';
+    }
+    if (activeBrand === 'decor_stickers') return 'kitchen';
+    if (activeBrand === 'decor_chipboard') return 'bedroom';
+    return 'living';
+  });
   const [lighting, setLighting] = useState<WallLightingMode>('daylight');
   const [finish, setFinish] = useState<WallFinishType>('matt');
   const [sampleZoom, setSampleZoom] = useState<number>(1);
@@ -561,30 +677,37 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
       : 'smooth'
   );
 
-  const [baseIdByBrand, setBaseIdByBrand] = useState<Record<ColorStudioBrand, string>>({
-    glc: GLC_PLATINE_BASES[0].id,
-    jotun: JOTUN_INTERIOR_BASES[0].id,
-    sipes: SIPES_PRODUCT_BASES[0].id,
-    saveto: SAVETO_PRODUCT_BASES[0].id,
-    scib: SCIB_PRODUCT_BASES[0].id,
-    cmb: CMB_PRODUCT_BASES[0].id,
-    graffiato_laser: GRAFFIATO_LASER_BASES[0].id,
-    graffiato_classic: GRAFFIATO_CLASSIC_BASES[0].id,
-    futec_newtec: FUTEC_BASES[0].id,
-    ps_mlkawy: PS_BASES[0].id,
-  });
-  const [sizeByBrand, setSizeByBrand] = useState<Record<ColorStudioBrand, string>>({
-    glc: GLC_SIZE_OPTIONS[2],
-    jotun: JOTUN_SIZE_OPTIONS[2],
-    sipes: SIPES_SIZE_OPTIONS_BY_SECTION.all[2],
-    saveto: SAVETO_SIZE_OPTIONS[0],
-    scib: SCIB_SIZE_OPTIONS[2],
-    cmb: CMB_SIZE_OPTIONS_BY_SECTION.all[2],
-    graffiato_laser: GRAFFIATO_TEXTURE_SIZE_OPTIONS[0],
-    graffiato_classic: GRAFFIATO_TEXTURE_SIZE_OPTIONS[0],
-    futec_newtec: FUTEC_SIZE_OPTIONS[0],
-    ps_mlkawy: PS_SIZE_OPTIONS[0],
-  });
+  const [baseIdByBrand, setBaseIdByBrand] = useState<Record<ColorStudioBrand, string>>(() =>
+    buildBrandMap((b) => {
+      if (b === 'glc') return GLC_PLATINE_BASES[0].id;
+      if (b === 'jotun') return JOTUN_INTERIOR_BASES[0].id;
+      if (b === 'sipes') return SIPES_PRODUCT_BASES[0].id;
+      if (b === 'saveto') return SAVETO_PRODUCT_BASES[0].id;
+      if (b === 'scib') return SCIB_PRODUCT_BASES[0].id;
+      if (b === 'cmb') return CMB_PRODUCT_BASES[0].id;
+      if (b === 'graffiato_laser') return GRAFFIATO_LASER_BASES[0].id;
+      if (b === 'graffiato_classic') return GRAFFIATO_CLASSIC_BASES[0].id;
+      if (b === 'futec_newtec') return FUTEC_BASES[0].id;
+      if (b === 'ps_artec') return PS_BASES[0].id;
+      if (b === 'wallpapers') return WALLPAPER_BASES[0].id;
+      return DECOR_BASES[0].id;
+    })
+  );
+  const [sizeByBrand, setSizeByBrand] = useState<Record<ColorStudioBrand, string>>(() =>
+    buildBrandMap((b) => {
+      if (b === 'glc') return GLC_SIZE_OPTIONS[2];
+      if (b === 'jotun') return JOTUN_SIZE_OPTIONS[2];
+      if (b === 'sipes') return SIPES_SIZE_OPTIONS_BY_SECTION.all[2];
+      if (b === 'saveto') return SAVETO_SIZE_OPTIONS[0];
+      if (b === 'scib') return SCIB_SIZE_OPTIONS[2];
+      if (b === 'cmb') return CMB_SIZE_OPTIONS_BY_SECTION.all[2];
+      if (b === 'graffiato_laser' || b === 'graffiato_classic') return GRAFFIATO_TEXTURE_SIZE_OPTIONS[0];
+      if (b === 'futec_newtec') return FUTEC_SIZE_OPTIONS[0];
+      if (b === 'ps_artec') return PS_SIZE_OPTIONS[0];
+      if (b === 'wallpapers') return WALLPAPER_SIZE_OPTIONS[0];
+      return DECOR_SIZE_OPTIONS[0];
+    })
+  );
 
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
@@ -601,10 +724,15 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
   const isGraffiatoClassic = activeBrand === 'graffiato_classic';
   const isDedicatedGraffiato = isGraffiatoLaser || isGraffiatoClassic;
   const isFutecNewtec = activeBrand === 'futec_newtec';
-  const isPsMlkawy = activeBrand === 'ps_mlkawy';
-  const isMouldingMode = isFutecNewtec || isPsMlkawy;
+  const isPsArtec = activeBrand === 'ps_artec';
+  const isMouldingMode = isFutecNewtec || isPsArtec;
+  const isWallpaperMode = activeBrand === 'wallpapers';
+  const isDecorMode = isDecorBrandId(activeBrand);
+  const isVisualAssetMode = isMouldingMode || isWallpaperMode || isDecorMode;
+  const activeDecorMeta = isDecorMode ? DECOR_CATEGORY_BY_BRAND_ID[activeBrand] : null;
+  const isStencilMode = activeBrand === 'decor_stencils';
 
-  // Sync exterior default scene on Graffiato brands and salon default when entering Moulding mode
+  // Sync appropriate default scenes per catalog
   useEffect(() => {
     if (
       activeBrand === 'graffiato_laser' ||
@@ -613,7 +741,15 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
     ) {
       setScene((prev) => (prev === 'wall' ? 'wall' : 'exterior'));
       setWallTexture((prev) => (prev === 'smooth' ? 'coarse' : prev));
-    } else if (activeBrand === 'futec_newtec' || activeBrand === 'ps_mlkawy') {
+    } else if (isDecorBrandId(activeBrand)) {
+      setWallTexture('smooth');
+      setCompareMode(false);
+      setScene(DECOR_CATEGORY_BY_BRAND_ID[activeBrand].defaultScene);
+    } else if (activeBrand === 'wallpapers') {
+      setWallTexture('smooth');
+      setCompareMode(false);
+      setScene((prev) => (prev === 'exterior' ? 'living' : prev));
+    } else if (activeBrand === 'futec_newtec' || activeBrand === 'ps_artec') {
       setWallTexture('smooth');
       setCompareMode(false);
     }
@@ -635,9 +771,14 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
     ? 'جرافيـاتو بدون ليزر'
     : isFutecNewtec
     ? 'NEWTEC 2025'
-    : isPsMlkawy
-    ? 'PS ملكاوي 2026'
+    : isPsArtec
+    ? 'PS ARTEC'
+    : isWallpaperMode
+    ? 'ورق حائط'
+    : activeDecorMeta
+    ? activeDecorMeta.shortAr
     : 'GLC';
+
   const brandTitleAr = isJotun
     ? 'جوتن (JOTUN)'
     : isSipes
@@ -654,8 +795,12 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
     ? 'جرافيـاتو وزخرفي بدون ليزر (6 لوحات)'
     : isFutecNewtec
     ? 'فيوتك نيوتك 2025 (NEWTEC)'
-    : isPsMlkawy
-    ? 'بانوهات وكرانيش ووزر PS ملكاوي جروب 2026'
+    : isPsArtec
+    ? 'بانوهات وكرانيش ووزر PS ARTEC'
+    : isWallpaperMode
+    ? 'كتالوجات ورق الحائط (18 كتالوج)'
+    : activeDecorMeta
+    ? activeDecorMeta.nameAr
     : 'GLC بلاتين';
 
   const allShades = isJotun
@@ -681,8 +826,8 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
 
   const activeMouldingProfile: MouldingProfileItem | null = isFutecNewtec
     ? selectedMouldingByBrand.futec_newtec
-    : isPsMlkawy
-    ? selectedMouldingByBrand.ps_mlkawy
+    : isPsArtec
+    ? selectedMouldingByBrand.ps_artec
     : null;
 
   const activeMouldingSpec: MouldingPreviewSpec | null = activeMouldingProfile
@@ -703,14 +848,46 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
       }
     : null;
 
+  const activeDecorItem: DecorCatalogItem | null = isDecorMode
+    ? selectedDecorByBrand[activeBrand]
+    : null;
+
+  const activeDecorSpec: DecorPreviewSpec | null = useMemo(() => {
+    if (isWallpaperMode && selectedWallpaper) {
+      return {
+        id: selectedWallpaper.id,
+        code: selectedWallpaper.code,
+        titleAr: selectedWallpaper.albumTitleAr,
+        subAr: `رول ${selectedWallpaper.rollSizeAr}`,
+        kind: 'wallpaper',
+        imageUrl: selectedWallpaper.imageUrl,
+        textureUrl: selectedWallpaper.imageUrl,
+      };
+    }
+    if (isDecorMode && activeDecorItem && activeDecorMeta) {
+      return {
+        id: activeDecorItem.id,
+        code: activeDecorItem.code,
+        titleAr: activeDecorItem.subAr,
+        subAr: activeDecorItem.dimensionsAr,
+        kind: activeDecorMeta.renderKind,
+        imageUrl: activeDecorItem.imageUrl,
+        textureUrl: activeDecorItem.textureUrl,
+        maskUrl: activeDecorItem.maskUrl,
+        stencilHex: isStencilMode ? mouldingTrimHex : undefined,
+      };
+    }
+    return null;
+  }, [activeDecorItem, activeDecorMeta, isDecorMode, isStencilMode, isWallpaperMode, mouldingTrimHex, selectedWallpaper]);
+
   const isGraffiatoMode =
-    !isMouldingMode &&
+    !isVisualAssetMode &&
     (isSaveto ||
       isDedicatedGraffiato ||
       (isSipes && (selectedFamilyId === 'graffiato' || primaryShade.familyId === 'graffiato')) ||
       (isCmb && (selectedFamilyId === 'graviato' || primaryShade.familyId === 'graviato')));
 
-  const activeWallTexture: WallTextureType = isMouldingMode
+  const activeWallTexture: WallTextureType = isVisualAssetMode
     ? 'smooth'
     : (isSaveto || isDedicatedGraffiato || (isCmb && primaryShade.familyId === 'graviato')) &&
       wallTexture === 'smooth'
@@ -756,8 +933,12 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
     ? GRAFFIATO_CLASSIC_BASES
     : isFutecNewtec
     ? FUTEC_BASES
-    : isPsMlkawy
+    : isPsArtec
     ? PS_BASES
+    : isWallpaperMode
+    ? WALLPAPER_BASES
+    : isDecorMode
+    ? DECOR_BASES
     : GLC_PLATINE_BASES;
 
   const sizeOptions: readonly string[] = isJotun
@@ -776,8 +957,12 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
     ? GRAFFIATO_TEXTURE_SIZE_OPTIONS
     : isFutecNewtec
     ? FUTEC_SIZE_OPTIONS
-    : isPsMlkawy
+    : isPsArtec
     ? PS_SIZE_OPTIONS
+    : isWallpaperMode
+    ? WALLPAPER_SIZE_OPTIONS
+    : isDecorMode
+    ? DECOR_SIZE_OPTIONS
     : GLC_SIZE_OPTIONS;
 
   const selectedBaseId = baseIdByBrand[activeBrand];
@@ -793,12 +978,29 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
         count: FUTEC_NEWTEC_PROFILES.filter((p) => p.categoryId === c.id).length,
       }));
     }
-    if (isPsMlkawy) {
-      return PS_MLKAWY_CATEGORIES.map((c) => ({
+    if (isPsArtec) {
+      return PS_ARTEC_CATEGORIES.map((c) => ({
         id: c.id,
         nameAr: c.nameAr,
         swatchHex: c.swatchHex,
-        count: PS_MLKAWY_PROFILES.filter((p) => p.categoryId === c.id).length,
+        count: PS_ARTEC_PROFILES.filter((p) => p.categoryId === c.id).length,
+      }));
+    }
+    if (isWallpaperMode) {
+      return WALLPAPER_ALBUMS.map((a) => ({
+        id: a.id,
+        nameAr: `${a.titleAr} (${a.rollSizeAr})`,
+        swatchHex: '#8B5CF6',
+        coverUrl: a.coverUrl,
+        count: a.count,
+      }));
+    }
+    if (isDecorMode && activeDecorMeta) {
+      return activeDecorMeta.seriesList.map((s) => ({
+        id: s.id,
+        nameAr: s.labelAr,
+        swatchHex: activeDecorMeta.swatchHex,
+        count: s.count,
       }));
     }
     if (isJotun) {
@@ -864,15 +1066,18 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
       count: GLC_NORMALIZED_SHADES.filter((c) => c.familyId === f.id).length,
     }));
   }, [
+    activeDecorMeta,
     isCmb,
+    isDecorMode,
     isFutecNewtec,
     isGraffiatoClassic,
     isGraffiatoLaser,
     isJotun,
-    isPsMlkawy,
+    isPsArtec,
     isSaveto,
     isScib,
     isSipes,
+    isWallpaperMode,
   ]);
 
   const familyNameById = useMemo(
@@ -936,6 +1141,139 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
     }
     return null;
   }, [isCmb, isJotun, isSaveto, isScib, isSipes, products, selectedBase.productId]);
+
+  // Global cross-catalog instant search across all 23 catalogs & 4,800+ items
+  const globalSearchResults = useMemo((): CatalogSearchMatch[] => {
+    const q = globalSearchQuery.trim();
+    if (q.length < 2) return [];
+    const results: CatalogSearchMatch[] = [];
+
+    // 1. Matching top-level catalogs
+    for (const cat of CATALOG_INDEX_META) {
+      if (matchesSearchQuery(`${cat.titleAr} ${cat.keywords}`, q)) {
+        results.push({
+          key: `cat_${cat.brand}`,
+          kind: 'catalog',
+          brand: cat.brand,
+          badgeAr: 'قسم كتالوج',
+          code: `${cat.count} صنف`,
+          titleAr: cat.titleAr,
+          subtitleAr: 'فتح الكتالوج واستعراض جميع الأشكال',
+          swatchHex: cat.hex,
+        });
+      }
+      if (results.length >= 6) break;
+    }
+
+    // 2. Matching wallpaper albums
+    for (const alb of WALLPAPER_ALBUMS) {
+      if (matchesSearchQuery(`${alb.titleAr} ${alb.id} ورق حائط ${alb.rollSizeAr}`, q)) {
+        results.push({
+          key: `wpalb_${alb.id}`,
+          kind: 'album',
+          brand: 'wallpapers',
+          badgeAr: 'ألبوم ورق حائط',
+          code: `${alb.count} تصميم`,
+          titleAr: alb.titleAr,
+          subtitleAr: `رول ${alb.rollSizeAr}`,
+          imageUrl: alb.coverUrl,
+          familyFilter: alb.id,
+        });
+      }
+      if (results.length >= 12) break;
+    }
+
+    // 3. Matching Futec NEWTEC & PS ARTEC profiles
+    for (const p of [...FUTEC_NEWTEC_PROFILES, ...PS_ARTEC_PROFILES]) {
+      if (matchesSearchQuery(`${p.code} ${p.nameAr} ${p.dimensionsAr}`, q)) {
+        results.push({
+          key: `mld_${p.brand}_${p.id}`,
+          kind: 'moulding',
+          brand: p.brand,
+          badgeAr: p.brand === 'futec_newtec' ? 'فيوتك NEWTEC' : 'PS ARTEC',
+          code: p.code,
+          titleAr: p.nameAr,
+          subtitleAr: p.dimensionsAr,
+          imageUrl: p.imageUrl,
+          familyFilter: p.categoryId,
+          moulding: p,
+        });
+      }
+      if (results.length >= 20) break;
+    }
+
+    // 4. Matching Decor Items (wood, marble, stone, chipboard, boxes, angles, plants, stencils, stickers, tools)
+    for (const d of DECOR_ITEMS) {
+      if (matchesSearchQuery(`${d.code} ${d.subAr} ${d.dimensionsAr}`, q)) {
+        const meta = DECOR_CATEGORY_BY_BRAND_ID[d.brandId];
+        results.push({
+          key: `dec_${d.id}`,
+          kind: 'decor',
+          brand: d.brandId,
+          badgeAr: meta.shortAr,
+          code: d.code,
+          titleAr: d.subAr,
+          subtitleAr: d.dimensionsAr,
+          imageUrl: d.imageUrl,
+          familyFilter: d.series,
+          decor: d,
+        });
+      }
+      if (results.length >= 28) break;
+    }
+
+    // 5. Matching Wallpaper individual codes (e.g. W11-005, W01)
+    for (const w of WALLPAPER_ITEMS) {
+      if (matchesSearchQuery(`${w.code} ${w.albumTitleAr}`, q)) {
+        results.push({
+          key: `wp_${w.id}`,
+          kind: 'wallpaper',
+          brand: 'wallpapers',
+          badgeAr: 'ورق حائط',
+          code: w.code,
+          titleAr: w.albumTitleAr,
+          subtitleAr: `رول ${w.rollSizeAr}`,
+          imageUrl: w.imageUrl,
+          familyFilter: w.albumId,
+          wallpaper: w,
+        });
+      }
+      if (results.length >= 34) break;
+    }
+
+    // 6. Matching Paint codes (across GLC, Jotun, Sipes, SCIB, CMB, Saveto, Graffiato)
+    const paintPools: Array<{ brand: ColorStudioBrand; label: string; shades: NormalizedShade[] }> = [
+      { brand: 'glc', label: 'GLC', shades: GLC_NORMALIZED_SHADES },
+      { brand: 'jotun', label: 'JOTUN', shades: JOTUN_NORMALIZED_SHADES },
+      { brand: 'sipes', label: 'SIPES', shades: SIPES_NORMALIZED_SHADES },
+      { brand: 'scib', label: 'SCIB', shades: SCIB_NORMALIZED_SHADES },
+      { brand: 'cmb', label: 'CMB', shades: CMB_NORMALIZED_SHADES },
+      { brand: 'saveto', label: 'SAVETO', shades: SAVETO_NORMALIZED_SHADES },
+      { brand: 'graffiato_laser', label: 'جرافيتو ليزر', shades: GRAFFIATO_LASER_SHADES },
+      { brand: 'graffiato_classic', label: 'جرافيتو بدون ليزر', shades: GRAFFIATO_CLASSIC_SHADES },
+    ];
+    for (const pool of paintPools) {
+      for (const s of pool.shades) {
+        if (matchesSearchQuery(`${s.code} ${s.nameAr || ''} ${s.nameEn || ''}`, q)) {
+          results.push({
+            key: `pnt_${pool.brand}_${s.familyId}_${s.code}`,
+            kind: 'paint',
+            brand: pool.brand,
+            badgeAr: pool.label,
+            code: s.code,
+            titleAr: s.nameAr || s.nameEn || s.code,
+            subtitleAr: s.sectionShortAr || pool.label,
+            swatchHex: s.hex,
+            shade: s,
+          });
+        }
+        if (results.length >= 42) break;
+      }
+      if (results.length >= 42) break;
+    }
+
+    return results;
+  }, [globalSearchQuery]);
 
   const filteredColors = useMemo(() => {
     const hasQuery = searchCode.trim().length > 0;
@@ -1019,8 +1357,8 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
 
   const allMouldings: MouldingProfileItem[] = isFutecNewtec
     ? FUTEC_NEWTEC_PROFILES
-    : isPsMlkawy
-    ? PS_MLKAWY_PROFILES
+    : isPsArtec
+    ? PS_ARTEC_PROFILES
     : [];
 
   const filteredMouldings = useMemo(() => {
@@ -1037,8 +1375,52 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
     });
   }, [allMouldings, familyNameById, isMouldingMode, searchCode, selectedFamilyId]);
 
+  const filteredWallpapers = useMemo(() => {
+    if (!isWallpaperMode) return [];
+    const hasQuery = searchCode.trim().length > 0;
+    return WALLPAPER_ITEMS.filter((w) => {
+      if (selectedFamilyId !== 'all' && w.albumId !== selectedFamilyId) return false;
+      if (hasQuery) {
+        return matchesSearchQuery(`${w.code} ${w.albumTitleAr} ${w.rollSizeAr}`, searchCode);
+      }
+      return true;
+    });
+  }, [isWallpaperMode, searchCode, selectedFamilyId]);
+
+  const shouldCapWallpapers =
+    isWallpaperMode &&
+    !showAllWallpapers &&
+    selectedFamilyId === 'all' &&
+    searchCode.trim() === '' &&
+    filteredWallpapers.length > INITIAL_LARGE_ALL_LIMIT;
+
+  const displayedWallpapers = useMemo(
+    () =>
+      shouldCapWallpapers
+        ? filteredWallpapers.slice(0, INITIAL_LARGE_ALL_LIMIT)
+        : filteredWallpapers,
+    [filteredWallpapers, shouldCapWallpapers]
+  );
+
+  const allDecorItemsInCategory = useMemo(() => {
+    if (!isDecorMode) return [];
+    return DECOR_ITEMS.filter((d) => d.brandId === activeBrand);
+  }, [activeBrand, isDecorMode]);
+
+  const filteredDecorItems = useMemo(() => {
+    if (!isDecorMode) return [];
+    const hasQuery = searchCode.trim().length > 0;
+    return allDecorItemsInCategory.filter((d) => {
+      if (selectedFamilyId !== 'all' && d.series !== selectedFamilyId) return false;
+      if (hasQuery) {
+        return matchesSearchQuery(`${d.code} ${d.subAr} ${d.dimensionsAr}`, searchCode);
+      }
+      return true;
+    });
+  }, [allDecorItemsInCategory, isDecorMode, searchCode, selectedFamilyId]);
+
   const openMouldingLightbox = (profile: MouldingProfileItem) => {
-    const label = isFutecNewtec ? 'نيوتك NEWTEC 2025' : 'PS ملكاوي 2026';
+    const label = isFutecNewtec ? 'نيوتك NEWTEC 2025' : 'PS ARTEC';
     setBoardLightbox({
       index: 0,
       boards: [
@@ -1062,12 +1444,33 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
     });
   };
 
+  const openDecorOrWallpaperLightbox = (
+    titleAr: string,
+    codeRange: string,
+    imageUrl: string,
+    id: string
+  ) => {
+    setBoardLightbox({
+      index: 0,
+      boards: [
+        {
+          id,
+          titleAr,
+          codeRange,
+          url: imageUrl,
+          pageNumber: 1,
+          isLaser: false,
+        },
+      ],
+    });
+  };
+
   const handleSelectMoulding = (profile: MouldingProfileItem) => {
     setSubmitted(false);
     if (isFutecNewtec) {
       setSelectedMouldingByBrand((prev) => ({ ...prev, futec_newtec: profile }));
-    } else if (isPsMlkawy) {
-      setSelectedMouldingByBrand((prev) => ({ ...prev, ps_mlkawy: profile }));
+    } else if (isPsArtec) {
+      setSelectedMouldingByBrand((prev) => ({ ...prev, ps_artec: profile }));
     }
     if (profile.categoryId === 'exterior') {
       setScene('exterior');
@@ -1097,6 +1500,21 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
     }
   };
 
+  const handleSelectWallpaper = (item: WallpaperItem) => {
+    setSubmitted(false);
+    setSelectedWallpaper(item);
+    setMouldingCanvasMode('room');
+    if (scene === 'exterior') {
+      setScene(item.albumId === 'w17' ? 'kids' : 'living');
+    }
+  };
+
+  const handleSelectDecor = (item: DecorCatalogItem) => {
+    setSubmitted(false);
+    setSelectedDecorByBrand((prev) => ({ ...prev, [item.brandId]: item }));
+    setMouldingCanvasMode('room');
+  };
+
   const handleBrandSwitch = (nextBrand: ColorStudioBrand) => {
     if (nextBrand === activeBrand) return;
     setSubmitted(false);
@@ -1113,12 +1531,18 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
           : primaryByBrand[nextBrand].textureGrade || 'coarse';
       setWallTexture(nextTex);
       setFinish('matt');
-    } else if (nextBrand === 'futec_newtec' || nextBrand === 'ps_mlkawy') {
+    } else if (nextBrand === 'futec_newtec' || nextBrand === 'ps_artec') {
       setCompareMode(false);
       setWallTexture('smooth');
-      if (scene === 'exterior') {
-        setScene('salon');
-      }
+      if (scene === 'exterior') setScene('salon');
+    } else if (nextBrand === 'wallpapers') {
+      setCompareMode(false);
+      setWallTexture('smooth');
+      if (scene === 'exterior') setScene('living');
+    } else if (isDecorBrandId(nextBrand)) {
+      setCompareMode(false);
+      setWallTexture('smooth');
+      setScene(DECOR_CATEGORY_BY_BRAND_ID[nextBrand].defaultScene);
     } else if (nextBrand === 'sipes' && familyByBrand.sipes === 'graffiato') {
       setScene('exterior');
       setWallTexture(primaryByBrand.sipes.textureGrade || 'coarse');
@@ -1134,8 +1558,52 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
     onChangeBrand(nextBrand);
   };
 
+  const handleJumpGlobalResult = (match: CatalogSearchMatch) => {
+    handleBrandSwitch(match.brand);
+    if (match.familyFilter) {
+      setFamilyByBrand((prev) => ({ ...prev, [match.brand]: match.familyFilter! }));
+    } else if (match.kind === 'catalog') {
+      setFamilyByBrand((prev) => ({ ...prev, [match.brand]: 'all' }));
+    }
+    if (match.kind === 'album' && match.familyFilter) {
+      const firstWp = WALLPAPER_ITEMS.find((w) => w.albumId === match.familyFilter);
+      if (firstWp) setSelectedWallpaper(firstWp);
+      if (match.familyFilter === 'w17') setScene('kids');
+    } else if (match.kind === 'wallpaper' && match.wallpaper) {
+      setSelectedWallpaper(match.wallpaper);
+    } else if (match.kind === 'decor' && match.decor) {
+      setSelectedDecorByBrand((prev) => ({ ...prev, [match.decor!.brandId]: match.decor! }));
+    } else if (match.kind === 'moulding' && match.moulding) {
+      const m = match.moulding;
+      if (m.brand === 'futec_newtec' || m.brand === 'ps_artec') {
+        setSelectedMouldingByBrand((prev) => ({ ...prev, [m.brand]: m }));
+      }
+    } else if (match.kind === 'paint' && match.shade) {
+      setPrimaryByBrand((prev) => ({ ...prev, [match.brand]: match.shade! }));
+    }
+    setGlobalSearchQuery('');
+  };
+
   const handleSelectFamily = (nextFamilyId: string) => {
     setFamilyByBrand((prev) => ({ ...prev, [activeBrand]: nextFamilyId }));
+    if (isWallpaperMode) {
+      if (nextFamilyId === 'w17') setScene('kids');
+      else if (scene === 'exterior') setScene('living');
+      if (nextFamilyId !== 'all') {
+        const firstInAlbum = WALLPAPER_ITEMS.find((w) => w.albumId === nextFamilyId);
+        if (firstInAlbum) setSelectedWallpaper(firstInAlbum);
+      }
+      return;
+    }
+    if (isDecorMode) {
+      if (nextFamilyId !== 'all') {
+        const firstInSeries = allDecorItemsInCategory.find((d) => d.series === nextFamilyId);
+        if (firstInSeries) {
+          setSelectedDecorByBrand((prev) => ({ ...prev, [activeBrand]: firstInSeries }));
+        }
+      }
+      return;
+    }
     if (isMouldingMode) {
       if (nextFamilyId === 'exterior') {
         setScene('exterior');
@@ -1147,7 +1615,6 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
     if (isSipes) {
       if (nextFamilyId === 'graffiato') {
         setGraffiatoGradeFilter('all');
-        // Graffiato is always an exterior facade finish -> switch scene to exterior
         setScene('exterior');
         const defaultPrimary =
           SIPES_NORMALIZED_SHADES.find((c) => c.familyId === 'graffiato' && c.code === '616') ||
@@ -1268,7 +1735,6 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
       setPrimaryByBrand((prev) => ({ ...prev, [activeBrand]: shade }));
       if (isDedicatedGraffiato) {
         setScene('exterior');
-        // Keep customer's chosen خشن / وسط / ناعم texture if already selected, otherwise adopt shade default
         const currentOrShadeGrade: GraffiatoTextureGrade =
           activeWallTexture !== 'smooth' ? activeWallTexture : shade.textureGrade || 'coarse';
         setWallTexture(currentOrShadeGrade);
@@ -1299,9 +1765,7 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
           setFinish('matt');
         } else {
           setWallTexture('smooth');
-          if (scene === 'exterior') {
-            setScene('living');
-          }
+          if (scene === 'exterior') setScene('living');
           const matchedBase = SIPES_PRODUCT_BASES.find((b) => b.sectionId === shade.familyId);
           if (matchedBase) {
             setBaseIdByBrand((prev) => ({ ...prev, sipes: matchedBase.id }));
@@ -1320,9 +1784,7 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
           setFinish('matt');
         } else {
           setWallTexture('smooth');
-          if (scene === 'exterior') {
-            setScene('living');
-          }
+          if (scene === 'exterior') setScene('living');
           const matchedBase = CMB_PRODUCT_BASES.find((b) => b.sectionId === shade.familyId);
           if (matchedBase) {
             setBaseIdByBrand((prev) => ({ ...prev, cmb: matchedBase.id }));
@@ -1350,41 +1812,31 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
         ...prev,
         graffiato_laser: getLaserBaseIdForGrade(nextTex),
       }));
-      if (scene !== 'exterior' && scene !== 'wall') {
-        setScene('exterior');
-      }
+      if (scene !== 'exterior' && scene !== 'wall') setScene('exterior');
     } else if (isGraffiatoClassic && nextTex !== 'smooth') {
       setBaseIdByBrand((prev) => ({
         ...prev,
         graffiato_classic: getClassicBaseIdForGrade(nextTex),
       }));
-      if (scene !== 'exterior' && scene !== 'wall') {
-        setScene('exterior');
-      }
+      if (scene !== 'exterior' && scene !== 'wall') setScene('exterior');
     } else if (isSaveto && nextTex !== 'smooth') {
       setBaseIdByBrand((prev) => ({
         ...prev,
         saveto: getSavetoBaseIdForGrade(nextTex),
       }));
-      if (scene !== 'exterior' && scene !== 'wall') {
-        setScene('exterior');
-      }
+      if (scene !== 'exterior' && scene !== 'wall') setScene('exterior');
     } else if (isSipes && nextTex !== 'smooth') {
       setBaseIdByBrand((prev) => ({
         ...prev,
         sipes: getGraffiatoBaseIdForGrade(nextTex),
       }));
-      if (scene !== 'exterior' && scene !== 'wall') {
-        setScene('exterior');
-      }
+      if (scene !== 'exterior' && scene !== 'wall') setScene('exterior');
     } else if (isCmb && nextTex !== 'smooth') {
       setBaseIdByBrand((prev) => ({
         ...prev,
         cmb: getCmbGraviatoBaseIdForGrade(nextTex),
       }));
-      if (scene !== 'exterior' && scene !== 'wall') {
-        setScene('exterior');
-      }
+      if (scene !== 'exterior' && scene !== 'wall') setScene('exterior');
     }
   };
 
@@ -1430,22 +1882,43 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
     return label ? `${shade.code} (${label})` : shade.code;
   };
 
+  const activeOrderCode = isMouldingMode && activeMouldingProfile
+    ? activeMouldingProfile.code
+    : isWallpaperMode
+    ? selectedWallpaper.code
+    : isDecorMode && activeDecorItem
+    ? activeDecorItem.code
+    : primaryShade.code;
+
   const orderColorSummary = isMouldingMode && activeMouldingProfile
     ? `${activeMouldingProfile.code} — ${activeMouldingProfile.nameAr} (${activeMouldingProfile.dimensionsAr})`
+    : isWallpaperMode
+    ? `${selectedWallpaper.code} — ${selectedWallpaper.albumTitleAr} (${selectedWallpaper.rollSizeAr})`
+    : isDecorMode && activeDecorItem
+    ? `${activeDecorItem.code} — ${activeDecorItem.subAr} (${activeDecorItem.dimensionsAr})`
     : compareMode
     ? `${formatShadeLabel(primaryShade)} (أساسي) / للمقارنة: ${formatShadeLabel(compareShade)}`
     : formatShadeLabel(primaryShade);
 
   const primaryFamilyName = isMouldingMode && activeMouldingProfile
     ? familyNameById.get(activeMouldingProfile.categoryId) || ''
+    : isWallpaperMode
+    ? `${selectedWallpaper.albumTitleAr} (${selectedWallpaper.rollSizeAr})`
+    : isDecorMode && activeDecorItem
+    ? activeDecorItem.subAr
     : familyNameById.get(primaryShade.familyId) || '';
+
   const activeTextureLabel =
     activeWallTexture !== 'smooth' ? TEXTURE_GRADE_LABELS_AR[activeWallTexture] : null;
 
   const whatsappUrl = `https://wa.me/${config.whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent(
     isMouldingMode && activeMouldingProfile
       ? `مرحباً ${config.storeName}، أرغب في طلب/تسعير ${brandTitleAr}:\n• القسم: ${primaryFamilyName}\n• الكود والموديل: ${activeMouldingProfile.code} — ${activeMouldingProfile.nameAr}\n• المقاس: ${activeMouldingProfile.dimensionsAr} (${activeMouldingProfile.lengthAr})\n• الخامة/النظام: ${selectedBase.nameAr}\n• نظام التوريد: ${sizeOption}`
-      : `مرحباً ${config.storeName}، أرغب في تجهيز لون ${brandTitleAr} بالكمبيوتر:\n• القسم/الباليت: ${primaryFamilyName}\n• كود اللون: ${formatShadeLabel(primaryShade)}${
+      : isWallpaperMode
+      ? `مرحباً ${config.storeName}، أرغب في طلب/تسعير ورق الحائط:\n• الكتالوج: ${selectedWallpaper.albumTitleAr} (رول ${selectedWallpaper.rollSizeAr})\n• كود التصميم: ${selectedWallpaper.code}\n• المواصفات: ${selectedBase.nameAr}\n• الكمية المطلوبة: ${sizeOption}`
+      : isDecorMode && activeDecorItem && activeDecorMeta
+      ? `مرحباً ${config.storeName}، أرغب في طلب/تسعير ${activeDecorMeta.nameAr}:\n• النوع: ${activeDecorItem.subAr}\n• الكود: ${activeDecorItem.code}\n• المقاس: ${activeDecorItem.dimensionsAr}\n• التجهيز: ${selectedBase.nameAr}\n• طريقة التوريد: ${sizeOption}`
+      : `مرحباً ${config.storeName}، أرغب في تجهيز لون ${brandTitleAr}:\n• القسم/الباليت: ${primaryFamilyName}\n• كود اللون: ${formatShadeLabel(primaryShade)}${
           activeTextureLabel ? `\n• الملمس المطلوب: ${activeTextureLabel}` : ''
         }\n• نوع الدهان: ${selectedBase.nameAr} (${selectedBase.finishLabelAr})\n• العبوة المطلوبة: ${sizeOption}`
   )}`;
@@ -1467,11 +1940,27 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
           message: `الكتالوج: ${brandTitleAr}\nالقسم: ${primaryFamilyName}\nالكود المطلوب: ${activeMouldingProfile.code} — ${activeMouldingProfile.nameAr}\nالمقاس: ${activeMouldingProfile.dimensionsAr} · ${activeMouldingProfile.lengthAr}\nالخامة: ${selectedBase.nameAr}\nطريقة التوريد: ${sizeOption}`,
           colorCode: `${brandTitleUpper} ${activeMouldingProfile.code}`,
         });
+      } else if (isWallpaperMode) {
+        await submitInquiry({
+          customerName: customerName.trim(),
+          phone: phone.trim(),
+          subject: `طلب ورق حائط: كود ${selectedWallpaper.code} (${selectedWallpaper.albumTitleAr})`,
+          message: `الكتالوج: ${selectedWallpaper.albumTitleAr} (${selectedWallpaper.rollSizeAr})\nكود التصميم: ${selectedWallpaper.code}\nالنظام: ${selectedBase.nameAr}\nالكمية: ${sizeOption}`,
+          colorCode: selectedWallpaper.code,
+        });
+      } else if (isDecorMode && activeDecorItem && activeDecorMeta) {
+        await submitInquiry({
+          customerName: customerName.trim(),
+          phone: phone.trim(),
+          subject: `طلب ${activeDecorMeta.nameAr}: كود ${activeDecorItem.code}`,
+          message: `القسم: ${activeDecorMeta.nameAr}\nالنوع: ${activeDecorItem.subAr}\nالكود: ${activeDecorItem.code}\nالمقاس: ${activeDecorItem.dimensionsAr}\nالتجهيز: ${selectedBase.nameAr}\nالتوريد: ${sizeOption}`,
+          colorCode: `${activeDecorMeta.shortAr} ${activeDecorItem.code}`,
+        });
       } else {
         await submitInquiry({
           customerName: customerName.trim(),
           phone: phone.trim(),
-          subject: `تلوين كمبيوتر ${brandTitleUpper}: كود ${formatShadeLabel(primaryShade)}`,
+          subject: `تجهيز لون ${brandTitleUpper}: كود ${formatShadeLabel(primaryShade)}`,
           message: `الشركة: ${brandTitleAr}\nالقسم: ${primaryFamilyName}\nالكود المطلوب: ${orderColorSummary}${
             activeTextureLabel ? `\nالملمس: ${activeTextureLabel}` : ''
           }\nنوع المنتج: ${selectedBase.nameAr} (${selectedBase.finishLabelAr})\nالعبوة: ${sizeOption}`,
@@ -1488,9 +1977,17 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
     }
   };
 
+  const activeTotalCount = isMouldingMode
+    ? allMouldings.length
+    : isWallpaperMode
+    ? WALLPAPER_ITEMS.length
+    : isDecorMode
+    ? allDecorItemsInCategory.length
+    : allShades.length;
+
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 text-slate-900 pb-24 md:pb-12">
-      {/* Compact Top Studio Header Bar so Sticky Visualizer sits immediately in the top fold */}
+      {/* Compact Top Studio Header Bar + Global Search + 23 Wrapping Catalog Switcher Tabs */}
       <div className="bg-slate-900 text-white border-b border-slate-800">
         <div className="max-w-7xl mx-auto px-2.5 sm:px-6 py-2.5 sm:py-4 space-y-2.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -1513,26 +2010,30 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                     ? 'جرافيـاتو بدون ليزر · واجهات'
                     : isFutecNewtec
                     ? 'NEWTEC 2025 · فيوتك نيوتك'
-                    : isPsMlkawy
-                    ? 'PS ملكاوي جروب 2026 · RT ARTEC'
+                    : isPsArtec
+                    ? 'PS ARTEC · بانوهات وكرانيش ووزر'
+                    : isWallpaperMode
+                    ? 'موسوعة ورق الحائط · 18 كتالوج'
+                    : activeDecorMeta
+                    ? `كتالوجات الديكور · ${activeDecorMeta.nameAr}`
                     : 'GLC PAINTS'}
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="font-mono-nums">
-                  {isMouldingMode
-                    ? `${allMouldings.length} كود وشكل`
-                    : `${allShades.length} كود لون`}
+                  {isVisualAssetMode
+                    ? `${activeTotalCount} كود وشكل`
+                    : `${activeTotalCount} كود لون`}
                 </span>
               </div>
               <h1 className="text-sm sm:text-xl font-extrabold text-white leading-snug break-words">
                 {isJotun
-                  ? 'كمبيوتر ألوان جوتن (JOTUN)'
+                  ? 'كتالوج ألوان جوتن (JOTUN)'
                   : isSipes
-                  ? 'كمبيوتر ألوان سايبس (SIPES)'
+                  ? 'كتالوج ألوان سايبس (SIPES)'
                   : isSaveto
                   ? 'جرافيـاتو وواجهات سافيتو (SAVETO)'
                   : isScib
-                  ? 'كمبيوتر ألوان سكيب (SCIB)'
+                  ? 'كتالوج ألوان سكيب (SCIB)'
                   : isCmb
                   ? 'ألوان ومنتجات CMB كيماويات'
                   : isGraffiatoLaser
@@ -1541,9 +2042,13 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                   ? 'جرافيـاتو بدون ليزر (6 لوحات) على واجهة البيت'
                   : isFutecNewtec
                   ? 'كتالوج فيوتك NEWTEC 2025 — معاينة مباشرة على الغرف والحائط'
-                  : isPsMlkawy
-                  ? 'كتالوج بانوهات وكرانيش ووزر PS ملكاوي 2026 — معاينة على الغرف'
-                  : 'كمبيوتر ألوان GLC بلاتين'}
+                  : isPsArtec
+                  ? 'كتالوج بانوهات وكرانيش ووزر PS ARTEC — معاينة على الغرف'
+                  : isWallpaperMode
+                  ? 'كتالوجات ورق الحائط العالمية — معاينة فورية بالغرف'
+                  : activeDecorMeta
+                  ? `${activeDecorMeta.nameAr} — معاينة فورية على الغرف والحائط`
+                  : 'كتالوج ألوان GLC بلاتين'}
               </h1>
             </div>
 
@@ -1559,9 +2064,9 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                   <FileText className="w-3.5 h-3.5 text-amber-400" />
                   <span>كتالوج NEWTEC 2025 PDF</span>
                 </a>
-              ) : isPsMlkawy ? (
+              ) : isPsArtec ? (
                 <a
-                  href={PS_MLKAWY_PDF_URL}
+                  href={PS_ARTEC_PDF_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   download="كتالوج بانوهات وكرانيش ووزر PS.pdf"
@@ -1630,7 +2135,7 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                     {isGraffiatoLaser ? 'تصفح 6 صور ليزر الأصلية' : 'تصفح 6 صور بدون ليزر'}
                   </span>
                 </button>
-              ) : isSaveto ? null : (
+              ) : isSaveto || isWallpaperMode || isDecorMode ? null : (
                 <a
                   href={GLC_PLATINE_PDF_URL}
                   target="_blank"
@@ -1643,7 +2148,7 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                 </a>
               )}
 
-              {!isDedicatedGraffiato && !isMouldingMode && (
+              {!isDedicatedGraffiato && !isVisualAssetMode && (
                 <button
                   type="button"
                   onClick={
@@ -1689,8 +2194,85 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
             </div>
           </div>
 
-          {/* 10-Catalog Switcher (Standalone Tabs, Zero Horizontal Scroll) */}
-          <div className="pt-2 border-t border-slate-800 w-full min-w-0">
+          {/* Global Cross-Catalog Search Across ALL 23 Catalogs (Voice + Text) */}
+          <div className="relative pt-1">
+            <VoiceSearchInput
+              compact
+              value={globalSearchQuery}
+              onChange={setGlobalSearchQuery}
+              placeholder="ابحث داخل جميع الكتالوجات والأقسام بالاسم أو الكود (ورق حائط، بديل خشب، بديل رخام، شيبورد، ستانسل، K217، 7627)..."
+              ariaLabel="بحث شامل في كل الكتالوجات بالكتابة أو الميكروفون"
+              className="w-full"
+              inputClassName="!bg-slate-800/95 !border-slate-700 !text-white placeholder:!text-slate-400 focus:!border-amber-400"
+            />
+
+            {globalSearchQuery.trim().length >= 2 && (
+              <div className="mt-1.5 rounded-2xl bg-white text-slate-900 border border-slate-200 shadow-2xl p-2.5 sm:p-3 max-h-[360px] overflow-y-auto space-y-2">
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <span className="text-xs font-extrabold text-slate-700">
+                    نتائج البحث عبر الكتالوجات ({globalSearchResults.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setGlobalSearchQuery('')}
+                    className="text-xs font-bold text-slate-500 hover:text-slate-900 cursor-pointer"
+                  >
+                    إغلاق البحث ✕
+                  </button>
+                </div>
+
+                {globalSearchResults.length === 0 ? (
+                  <p className="text-xs text-slate-500 text-center py-4">
+                    لم يتم العثور على نتائج مطابقة لـ &quot;{globalSearchQuery}&quot; — جرّب كود آخر أو اسم القسم.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {globalSearchResults.map((res) => (
+                      <button
+                        key={res.key}
+                        type="button"
+                        onClick={() => handleJumpGlobalResult(res)}
+                        className="flex items-center gap-2.5 p-2 rounded-xl border border-slate-200 hover:border-blue-500 hover:bg-blue-50/40 text-right transition-all cursor-pointer"
+                      >
+                        {res.imageUrl ? (
+                          <DecorImg
+                            src={res.imageUrl}
+                            alt=""
+                            className="w-11 h-11 rounded-lg object-cover border border-slate-200 shrink-0 bg-slate-50"
+                          />
+                        ) : (
+                          <span
+                            className="w-11 h-11 rounded-lg border border-black/15 shrink-0"
+                            style={{ backgroundColor: res.swatchHex || '#CBD5E1' }}
+                          />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-900 text-amber-300 text-[9px] font-extrabold shrink-0">
+                              {res.badgeAr}
+                            </span>
+                            <span className="font-mono-nums text-xs font-extrabold text-blue-700 truncate">
+                              {res.code}
+                            </span>
+                          </div>
+                          <div className="text-xs font-bold text-slate-900 truncate mt-0.5">
+                            {res.titleAr}
+                          </div>
+                          <div className="text-[10px] text-slate-500 truncate">
+                            {res.subtitleAr}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Unified Catalog Switcher (Wrapping Grid — Zero Horizontal Scroll) */}
+          <div className="pt-2 border-t border-slate-800 w-full min-w-0 space-y-1.5">
+            {/* Row 1: Paints, Graffiato, Futec, PS ARTEC */}
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch gap-1 p-1 rounded-xl bg-slate-950/90 border border-slate-800 w-full">
               <button
                 type="button"
@@ -1797,26 +2379,62 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => handleBrandSwitch('ps_mlkawy')}
+                onClick={() => handleBrandSwitch('ps_artec')}
                 className={`min-h-[34px] px-2 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold text-center leading-tight transition-colors cursor-pointer ${
-                  activeBrand === 'ps_mlkawy'
+                  activeBrand === 'ps_artec'
                     ? 'bg-amber-400 text-slate-950'
                     : 'text-sky-300 hover:text-white hover:bg-slate-800/70'
                 }`}
               >
-                بانوهات PS ملكاوي{' '}
-                <span className="font-mono-nums opacity-80">({PS_MLKAWY_PROFILES.length})</span>
+                بانوهات PS ARTEC{' '}
+                <span className="font-mono-nums opacity-80">({PS_ARTEC_PROFILES.length})</span>
               </button>
+            </div>
+
+            {/* Row 2: Wallpapers + 12 Architectural Decor Categories */}
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch gap-1 p-1 rounded-xl bg-slate-950/90 border border-slate-800 w-full">
+              <button
+                type="button"
+                onClick={() => handleBrandSwitch('wallpapers')}
+                className={`min-h-[34px] inline-flex items-center justify-center gap-1 px-2 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold text-center leading-tight transition-colors cursor-pointer ${
+                  activeBrand === 'wallpapers'
+                    ? 'bg-amber-400 text-slate-950'
+                    : 'text-violet-300 hover:text-white hover:bg-slate-800/70'
+                }`}
+              >
+                <Layers className="w-3 h-3 shrink-0" />
+                <span>ورق الحائط (18)</span>
+                <span className="font-mono-nums opacity-80">({WALLPAPER_ITEMS.length})</span>
+              </button>
+
+              {DECOR_CATEGORIES.map((cat) => {
+                const isActive = activeBrand === cat.brandId;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => handleBrandSwitch(cat.brandId)}
+                    className={`min-h-[34px] px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold text-center leading-tight transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-amber-400 text-slate-950'
+                        : 'text-emerald-200 hover:text-white hover:bg-slate-800/70'
+                    }`}
+                  >
+                    {cat.shortAr}{' '}
+                    <span className="font-mono-nums opacity-80">({cat.count})</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Main 2-Column Workspace: Visualizer is Pinned Sticky Top on Mobile + Sticky Column on Desktop across ALL 10 Catalogs */}
+      {/* Main 2-Column Workspace: Sticky Visualizer on Top (Mobile) & Sticky Side Column (Desktop) */}
       <div className="max-w-7xl mx-auto px-2.5 sm:px-6 pt-2 sm:pt-5 pb-4 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start min-w-0">
-        {/* STICKY TOP VISUALIZER ("العارضة متثبتة بأعلى الشاشة") */}
+        {/* STICKY TOP VISUALIZER */}
         <section className="sticky top-0 z-30 lg:top-20 lg:col-span-6 rounded-b-2xl sm:rounded-2xl bg-white/95 backdrop-blur-xs border border-slate-200 p-2 sm:p-4 space-y-2 sm:space-y-3 shadow-md lg:shadow-xs min-w-0 w-full">
-          {/* Room / Exterior Scene Toolbar (8 Interior & Exterior Rooms for Paint / Futec / PS, 2 Views for Graffiato) */}
+          {/* Room / Exterior Scene Toolbar */}
           <div className="flex flex-col gap-1.5">
             {isGraffiatoMode ? (
               <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg w-full">
@@ -1848,10 +2466,11 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                     type="button"
                     onClick={() => {
                       setScene(item.id);
-                      if (isMouldingMode) setMouldingCanvasMode('room');
+                      if (isVisualAssetMode) setMouldingCanvasMode('room');
                     }}
                     className={`min-h-[28px] sm:min-h-[32px] px-1.5 sm:px-2.5 py-0.5 rounded-md text-[10px] sm:text-xs font-bold text-center leading-tight transition-colors cursor-pointer ${
-                      effectiveScene === item.id && (!isMouldingMode || mouldingCanvasMode === 'room')
+                      effectiveScene === item.id &&
+                      (!isVisualAssetMode || mouldingCanvasMode === 'room')
                         ? 'bg-slate-900 text-amber-400 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900 bg-white/60 sm:bg-transparent'
                     }`}
@@ -1888,7 +2507,7 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                   )}
                 </button>
 
-                {isMouldingMode ? (
+                {isVisualAssetMode ? (
                   <button
                     type="button"
                     onClick={() =>
@@ -1924,12 +2543,13 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                   </button>
                 )}
 
-                {/* Zoom & 100% Inspection Controls (Above Canvas — Never Overlapping) */}
-                {(!isMouldingMode || mouldingCanvasMode === 'room') && (
+                {(!isVisualAssetMode || mouldingCanvasMode === 'room') && (
                   <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 gap-0.5">
                     <button
                       type="button"
-                      onClick={() => setSampleZoom((z) => Math.max(1, Math.round((z - 0.5) * 10) / 10))}
+                      onClick={() =>
+                        setSampleZoom((z) => Math.max(1, Math.round((z - 0.5) * 10) / 10))
+                      }
                       disabled={sampleZoom <= 1}
                       aria-label="تصغير العينة"
                       title="تصغير"
@@ -1942,7 +2562,9 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                     </span>
                     <button
                       type="button"
-                      onClick={() => setSampleZoom((z) => Math.min(4, Math.round((z + 0.5) * 10) / 10))}
+                      onClick={() =>
+                        setSampleZoom((z) => Math.min(4, Math.round((z + 0.5) * 10) / 10))
+                      }
                       disabled={sampleZoom >= 4}
                       aria-label="تكبير العينة"
                       title="تكبير الزوم"
@@ -1989,8 +2611,8 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
             </div>
           </div>
 
-          {/* Split-Compare Slot Selector when enabled (Paint / Graffiato only) */}
-          {compareMode && !isMouldingMode && (
+          {/* Split-Compare Slot Selector (Paint / Graffiato only) */}
+          {compareMode && !isVisualAssetMode && (
             <div className="grid grid-cols-2 gap-1.5 p-1.5 rounded-xl bg-slate-50 border border-slate-200">
               <button
                 type="button"
@@ -2036,12 +2658,20 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
             </div>
           )}
 
-          {/* Architectural Live Visualizer Canvas (Compact height on <sm so swatches stay visible below while pinned) */}
-          {isMouldingMode && mouldingCanvasMode === 'catalog_photo' && activeMouldingProfile ? (
+          {/* Architectural Live Visualizer Canvas */}
+          {isVisualAssetMode && mouldingCanvasMode === 'catalog_photo' && (activeMouldingProfile || activeDecorSpec) ? (
             <div className="relative w-full aspect-[2/1] sm:aspect-[16/9] rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm flex items-center justify-center">
-              <img
-                src={activeMouldingProfile.imageUrl}
-                alt={`${activeMouldingProfile.code} ${activeMouldingProfile.nameAr}`}
+              <DecorImg
+                src={
+                  activeMouldingProfile
+                    ? activeMouldingProfile.imageUrl
+                    : activeDecorSpec?.imageUrl || ''
+                }
+                alt={
+                  activeMouldingProfile
+                    ? `${activeMouldingProfile.code} ${activeMouldingProfile.nameAr}`
+                    : `${activeDecorSpec?.code || ''} ${activeDecorSpec?.titleAr || ''}`
+                }
                 className="w-full h-full object-contain p-2"
               />
             </div>
@@ -2049,13 +2679,22 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
             <div className="[&>div]:aspect-[2/1] sm:[&>div]:aspect-[16/9]">
               <GlcWallPreview
                 primaryShade={
-                  isMouldingMode
+                  isMouldingMode || isStencilMode
                     ? {
-                        code: activeMouldingProfile?.code || '',
+                        code: activeMouldingProfile?.code || activeDecorSpec?.code || '',
                         hex: mouldingWallHex,
                         nameAr:
                           MOULDING_WALL_BACKDROPS.find((w) => w.hex === mouldingWallHex)?.nameAr ||
                           'جريج دافئ',
+                        brandLabel: brandTitleUpper,
+                        texture: 'smooth',
+                        laserGlitter: false,
+                      }
+                    : isWallpaperMode || isDecorMode
+                    ? {
+                        code: activeDecorSpec?.code || '',
+                        hex: activeDecorMeta?.swatchHex || '#E7E2D8',
+                        nameAr: activeDecorSpec?.titleAr,
                         brandLabel: brandTitleUpper,
                         texture: 'smooth',
                         laserGlitter: false,
@@ -2070,7 +2709,7 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                       }
                 }
                 compareShade={
-                  compareMode && !isMouldingMode
+                  compareMode && !isVisualAssetMode
                     ? {
                         code: compareShade.code,
                         hex: compareShade.hex,
@@ -2085,8 +2724,9 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                 lighting={lighting}
                 finish={finish}
                 texture={activeWallTexture}
-                hasLaserGlitter={!isMouldingMode && isGraffiatoLaser}
+                hasLaserGlitter={!isVisualAssetMode && isGraffiatoLaser}
                 moulding={activeMouldingSpec}
+                decor={activeDecorSpec}
                 zoom={sampleZoom}
                 onZoomChange={setSampleZoom}
                 enablePanZoom={true}
@@ -2175,6 +2815,102 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                 </button>
               </div>
             </div>
+          ) : (isWallpaperMode || isDecorMode) && activeDecorSpec ? (
+            <div className="space-y-2 pt-0.5 min-w-0">
+              {isStencilMode && (
+                <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <span className="text-[10px] sm:text-xs font-bold text-slate-600">لون الحائط:</span>
+                    {MOULDING_WALL_BACKDROPS.map((bg) => (
+                      <button
+                        key={bg.id}
+                        type="button"
+                        title={bg.nameAr}
+                        aria-label={`خلفية حائط ${bg.nameAr}`}
+                        onClick={() => setMouldingWallHex(bg.hex)}
+                        className={`w-5 h-5 sm:w-6 sm:h-6 rounded-full border transition-transform cursor-pointer ${
+                          mouldingWallHex === bg.hex
+                            ? 'ring-2 ring-blue-600 ring-offset-1 scale-110 border-slate-900'
+                            : 'border-slate-300 hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: bg.hex }}
+                      />
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <span className="text-[10px] sm:text-xs font-bold text-slate-600">لون الستانسل:</span>
+                    {MOULDING_FINISH_TINTS.map((tint) => (
+                      <button
+                        key={tint.id}
+                        type="button"
+                        title={tint.nameAr}
+                        aria-label={`لون الستانسل ${tint.nameAr}`}
+                        onClick={() => setMouldingTrimHex(tint.hex)}
+                        className={`w-5 h-5 sm:w-6 sm:h-6 rounded-full border transition-transform cursor-pointer ${
+                          mouldingTrimHex === tint.hex
+                            ? 'ring-2 ring-amber-500 ring-offset-1 scale-110 border-slate-900'
+                            : 'border-slate-300 hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: tint.hex }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="pt-1.5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openDecorOrWallpaperLightbox(
+                        `${activeDecorSpec.code} — ${activeDecorSpec.titleAr}`,
+                        activeDecorSpec.subAr || '',
+                        activeDecorSpec.imageUrl,
+                        activeDecorSpec.id
+                      )
+                    }
+                    title="تكبير الصورة الأصلية"
+                    className="w-12 h-10 rounded-lg border border-slate-200 bg-white overflow-hidden shrink-0 cursor-pointer hover:border-blue-500 transition-colors"
+                  >
+                    <DecorImg
+                      src={activeDecorSpec.imageUrl}
+                      alt={activeDecorSpec.code}
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 font-extrabold text-slate-900 truncate">
+                      <span className="font-mono-nums text-blue-700 shrink-0">
+                        {activeDecorSpec.code}
+                      </span>
+                      <span className="truncate">{activeDecorSpec.titleAr}</span>
+                    </div>
+                    {activeDecorSpec.subAr && (
+                      <div className="text-[10px] sm:text-[11px] text-slate-500 truncate">
+                        {activeDecorSpec.subAr}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    openDecorOrWallpaperLightbox(
+                      `${activeDecorSpec.code} — ${activeDecorSpec.titleAr}`,
+                      activeDecorSpec.subAr || '',
+                      activeDecorSpec.imageUrl,
+                      activeDecorSpec.id
+                    )
+                  }
+                  className="min-h-[32px] inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 px-2 py-1 text-[11px] font-bold shrink-0 cursor-pointer"
+                >
+                  <Maximize2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <span className="hidden sm:inline">تكبير التصميم</span>
+                </button>
+              </div>
+            </div>
           ) : (
             <>
               {isGraffiatoMode || activeWallTexture !== 'smooth' ? (
@@ -2185,18 +2921,9 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                   <div className="grid grid-cols-3 gap-1 p-0.5 bg-slate-100 rounded-lg flex-1 sm:flex-initial">
                     {(
                       [
-                        {
-                          id: 'coarse',
-                          label: isSaveto ? 'خشن 3مم' : 'خشن',
-                        },
-                        {
-                          id: 'medium',
-                          label: isSaveto ? 'وسط 2مم' : 'وسط',
-                        },
-                        {
-                          id: 'fine',
-                          label: isSaveto ? 'ناعم 1مم' : 'ناعم',
-                        },
+                        { id: 'coarse', label: isSaveto ? 'خشن 3مم' : 'خشن' },
+                        { id: 'medium', label: isSaveto ? 'وسط 2مم' : 'وسط' },
+                        { id: 'fine', label: isSaveto ? 'ناعم 1مم' : 'ناعم' },
                       ] as const
                     ).map((item) => (
                       <button
@@ -2294,7 +3021,7 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
           )}
         </section>
 
-        {/* SCROLLABLE CATALOG SELECTION COLUMN (Swatches or Moulding Profiles update Sticky Visualizer Live!) */}
+        {/* SCROLLABLE CATALOG SELECTION COLUMN */}
         <div className="lg:col-span-6 space-y-4 min-w-0 w-full">
           <section className="rounded-2xl bg-white border border-slate-200 p-3.5 sm:p-5 space-y-3.5 min-w-0 w-full">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -2302,8 +3029,12 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                 <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
                   {isFutecNewtec
                     ? 'اختر أي كود فيوتك NEWTEC 2025 لتركيبه فوراً في العارضة'
-                    : isPsMlkawy
+                    : isPsArtec
                     ? 'اختر أي كود بانوه أو كرنيش PS لتركيبه فوراً في العارضة'
+                    : isWallpaperMode
+                    ? 'اختر أي تصميم ورق حائط لعرضه مباشرة على الحائط والغرف'
+                    : activeDecorMeta
+                    ? `اختر أي كود ${activeDecorMeta.nameAr} لمعاينته فوراً بالغرف`
                     : isGraffiatoLaser
                     ? 'اختر كود الجرافيـاتو بالليزر ليظهر فوراً على واجهة البيت'
                     : isGraffiatoClassic
@@ -2317,6 +3048,10 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                 <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 font-mono-nums">
                   {isMouldingMode
                     ? `معروض ${filteredMouldings.length} من أصل ${allMouldings.length} شكل وكود رسمي`
+                    : isWallpaperMode
+                    ? `معروض ${displayedWallpapers.length} من أصل ${filteredWallpapers.length} تصميم ورق حائط`
+                    : isDecorMode
+                    ? `معروض ${filteredDecorItems.length} من أصل ${allDecorItemsInCategory.length} كود وتصميم`
                     : `معروض ${displayedColors.length} من أصل ${filteredColors.length} لون`}
                 </p>
               </div>
@@ -2329,9 +3064,13 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                 }
                 placeholder={
                   isFutecNewtec
-                    ? 'ابحث بالكود أو الاسم (K217، WP1، 3D5)...'
-                    : isPsMlkawy
+                    ? 'ابحث بالكود أو الاسم (K217، CR240، WP1)...'
+                    : isPsArtec
                     ? 'ابحث بكود PS أو الاسم (RT02، RT09، وزر)...'
+                    : isWallpaperMode
+                    ? 'ابحث بكود الورق أو الكتالوج (W11، أطفال)...'
+                    : activeDecorMeta
+                    ? `ابحث بكود أو مقاس ${activeDecorMeta.shortAr}...`
                     : isJotun
                     ? 'ابحث بالكود أو الاسم (7627)...'
                     : isSipes
@@ -2343,78 +3082,93 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                     : isCmb
                     ? 'ابحث بكود CMB أو المنتج...'
                     : isGraffiatoLaser
-                    ? 'ابحث بكود الليزر (1004)...'
+                    ? 'ابحث بالكود (1004)...'
                     : isGraffiatoClassic
                     ? 'ابحث بالكود (6050 أو R50)...'
                     : 'ابحث بالكود (Y21010)...'
                 }
-                ariaLabel="البحث عن الكود أو اللون بالكتابة أو الصوت"
+                ariaLabel="البحث عن الكود أو التصميم بالكتابة أو الصوت"
                 className="w-full sm:w-72"
               />
             </div>
 
-            {/* Section / Category Filter Tabs */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => handleSelectFamily('all')}
-                className={`min-h-[34px] max-w-full px-2.5 py-1 rounded-lg text-xs font-bold text-right leading-snug transition-colors cursor-pointer ${
-                  selectedFamilyId === 'all'
-                    ? 'bg-slate-900 text-amber-400'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                {isFutecNewtec
-                  ? `كل أقسام فيوتك (${FUTEC_NEWTEC_PROFILES.length})`
-                  : isPsMlkawy
-                  ? `كل أشكال PS (${PS_MLKAWY_PROFILES.length})`
-                  : isSipes
-                  ? `جميع أقسام سايبس (${allShades.length})`
-                  : isCmb
-                  ? `كل أقسام CMB (${allShades.length})`
-                  : isSaveto
-                  ? `كل درجات سافيتو (${allShades.length})`
-                  : `جميع الألوان (${allShades.length})`}
-              </button>
-              {families.map((fam) => {
-                const active = selectedFamilyId === fam.id;
-                return (
-                  <button
-                    key={fam.id}
-                    type="button"
-                    onClick={() => handleSelectFamily(fam.id)}
-                    className={`min-h-[34px] max-w-full inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold text-right leading-snug transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-slate-900 text-white'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                    }`}
-                  >
-                    <span
-                      className="w-3 h-3 rounded-sm border border-black/15 shrink-0"
-                      style={{ backgroundColor: fam.swatchHex }}
-                    />
-                    <span>{fam.nameAr}</span>
-                    <span
-                      className={`font-mono-nums text-[10px] shrink-0 ${
-                        active ? 'text-amber-300' : 'text-slate-500'
+            {/* Section / Album / Series Sub-Filter Tabs (Always Flex-Wrap) */}
+            {(isWallpaperMode || !isDecorMode || families.length > 1) && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleSelectFamily('all')}
+                  className={`min-h-[34px] max-w-full px-2.5 py-1 rounded-lg text-xs font-bold text-right leading-snug transition-colors cursor-pointer ${
+                    selectedFamilyId === 'all'
+                      ? 'bg-slate-900 text-amber-400'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  {isFutecNewtec
+                    ? `كل أقسام فيوتك (${FUTEC_NEWTEC_PROFILES.length})`
+                    : isPsArtec
+                    ? `كل أشكال PS (${PS_ARTEC_PROFILES.length})`
+                    : isWallpaperMode
+                    ? `كل الكتالوجات الـ 18 (${WALLPAPER_ITEMS.length})`
+                    : isDecorMode && activeDecorMeta
+                    ? `كل ${activeDecorMeta.shortAr} (${allDecorItemsInCategory.length})`
+                    : isSipes
+                    ? `جميع أقسام سايبس (${allShades.length})`
+                    : isCmb
+                    ? `كل أقسام CMB (${allShades.length})`
+                    : isSaveto
+                    ? `كل درجات سافيتو (${allShades.length})`
+                    : `جميع الألوان (${allShades.length})`}
+                </button>
+                {families.map((fam) => {
+                  const active = selectedFamilyId === fam.id;
+                  const coverUrl = 'coverUrl' in fam ? (fam as { coverUrl?: string }).coverUrl : undefined;
+                  return (
+                    <button
+                      key={fam.id}
+                      type="button"
+                      onClick={() => handleSelectFamily(fam.id)}
+                      className={`min-h-[34px] max-w-full inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold text-right leading-snug transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                       }`}
                     >
-                      ({fam.count})
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                      {coverUrl ? (
+                        <img
+                          src={coverUrl}
+                          alt=""
+                          className="w-4 h-4 rounded-sm object-cover border border-black/15 shrink-0"
+                        />
+                      ) : (
+                        <span
+                          className="w-3 h-3 rounded-sm border border-black/15 shrink-0"
+                          style={{ backgroundColor: fam.swatchHex }}
+                        />
+                      )}
+                      <span>{fam.nameAr}</span>
+                      <span
+                        className={`font-mono-nums text-[10px] shrink-0 ${
+                          active ? 'text-amber-300' : 'text-slate-500'
+                        }`}
+                      >
+                        ({fam.count})
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {isMouldingMode && (
               <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
                 <span>
                   {isFutecNewtec
-                    ? 'كتالوج فيوتك نيوتك NEWTEC 2025 المستقل (10 أقسام · كرانيش · بانوهات · بديل خشب · 3D · صرر · واجهات)'
-                    : 'كتالوج بانوهات وكرانيش ووزر PS ملكاوي جروب 2026 المستقل (20 كود RT ARTEC)'}
+                    ? 'كتالوج فيوتك نيوتك NEWTEC 2025 المستقل (10 أقسام · كرانيش · بانوهات · دوران · بديل خشب · 3D · صرر · واجهات)'
+                    : 'كتالوج بانوهات وكرانيش ووزر PS ARTEC المستقل (20 كود RT)'}
                 </span>
                 <a
-                  href={isFutecNewtec ? FUTEC_NEWTEC_PDF_URL : PS_MLKAWY_PDF_URL}
+                  href={isFutecNewtec ? FUTEC_NEWTEC_PDF_URL : PS_ARTEC_PDF_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   download={
@@ -2430,171 +3184,145 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
               </div>
             )}
 
+            {isDecorMode && activeDecorMeta && (
+              <div className="pt-2 border-t border-slate-100 text-xs text-slate-600">
+                {activeDecorMeta.subtitleAr}
+              </div>
+            )}
+
             {/* Dedicated 6-Photo Real Catalog Strip + Controls for Laser Graffiato */}
             {isGraffiatoLaser && (
-              <div className="pt-3 border-t border-slate-100 space-y-3">
+              <div className="pt-3 border-t border-slate-100 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                    <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
-                    <span>صور كتالوج الليزر الأصلية (6 لوحات — اضغط للتكبير):</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setLaserOnlyFilter(false)}
-                      className={`min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
-                        !laserOnlyFilter
-                          ? 'bg-slate-900 text-amber-400'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                      }`}
-                    >
-                      كل الأكواد (110)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLaserOnlyFilter(true)}
-                      className={`min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
-                        laserOnlyFilter
-                          ? 'bg-amber-400 text-slate-950'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                      }`}
-                    >
-                      شرائح الليزر العريضة فقط (10)
-                    </button>
-                  </div>
+                  <span className="text-xs font-extrabold text-slate-800">
+                    لوحات كتالوج جرافيـاتو ليزر الـ 6 الأصلية (اضغط للتكبير) + عرض الخشن والوسط والناعم على الواجهة:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setLaserOnlyFilter((prev) => !prev)}
+                    className={`min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                      laserOnlyFilter
+                        ? 'bg-amber-400 text-slate-950'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    <span>{laserOnlyFilter ? 'عرض جميع الأكواد (110)' : 'درجات الليزر اللامعة فقط'}</span>
+                  </button>
                 </div>
 
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                   {GRAFFIATO_LASER_BOARD_IMAGES.map((board, idx) => (
-                    <div
+                    <button
                       key={board.id}
-                      className={`rounded-xl border overflow-hidden bg-slate-50 flex flex-col ${
-                        selectedFamilyId === board.id
-                          ? 'border-blue-600 ring-2 ring-blue-600/20'
-                          : 'border-slate-200'
-                      }`}
+                      type="button"
+                      onClick={() =>
+                        setBoardLightbox({
+                          boards: GRAFFIATO_LASER_BOARD_IMAGES,
+                          index: idx,
+                        })
+                      }
+                      className="group rounded-xl border border-slate-200 hover:border-blue-500 bg-slate-50 overflow-hidden text-right transition-all cursor-pointer"
                     >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setBoardLightbox({
-                            boards: GRAFFIATO_LASER_BOARD_IMAGES,
-                            index: idx,
-                          })
-                        }
-                        className="relative aspect-[3/4] w-full overflow-hidden group cursor-pointer"
-                        aria-label={`تكبير ${board.titleAr}`}
-                      >
+                      <div className="aspect-[4/3] overflow-hidden relative bg-slate-200">
                         <img
                           src={board.url}
                           alt={board.titleAr}
+                          loading="lazy"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                         />
-                        <span className="absolute bottom-1 left-1 w-6 h-6 rounded-md bg-slate-950/75 text-white flex items-center justify-center">
-                          <Maximize2 className="w-3 h-3" />
+                        <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-slate-950/75 text-amber-300 font-mono-nums text-[9px] font-bold">
+                          ص{board.pageNumber}
                         </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleSelectFamily(board.id)}
-                        className="py-1.5 px-1 text-[10px] font-extrabold text-slate-800 hover:text-blue-700 font-mono-nums truncate cursor-pointer"
-                      >
-                        {board.codeRange}
-                      </button>
-                    </div>
+                      </div>
+                      <div className="p-1.5">
+                        <div className="font-mono-nums text-[10px] font-extrabold text-slate-900 truncate">
+                          {board.codeRange}
+                        </div>
+                      </div>
+                    </button>
                   ))}
                 </div>
               </div>
             )}
 
-            {/* Dedicated 6-Photo Real Catalog Strip + Controls for Non-Laser Graffiato */}
+            {/* Dedicated 6-Photo Real Catalog Strip + Texture Grade Filter for Classic Non-Laser Graffiato */}
             {isGraffiatoClassic && (
-              <div className="pt-3 border-t border-slate-100 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                    <Images className="w-4 h-4 text-blue-600 shrink-0" />
-                    <span>صور كتالوج بدون ليزر (6 لوحات — جوتاشيلد · مارفكس · جيماتكس · ماربل):</span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {(
-                      [
-                        { id: 'all', label: 'الكل (90)' },
-                        { id: 'coarse', label: 'خشن (مارفكس / جيماتكس)' },
-                        { id: 'medium', label: 'وسط (جوتاشيلد)' },
-                        { id: 'fine', label: 'ناعم (ماربل)' },
-                      ] as const
-                    ).map((g) => (
-                      <button
-                        key={g.id}
-                        type="button"
-                        onClick={() => {
-                          setClassicGradeFilter(g.id);
-                          if (g.id !== 'all') {
-                            handleSelectTexture(g.id);
-                          }
-                        }}
-                        className={`min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
-                          classicGradeFilter === g.id
-                            ? 'bg-amber-400 text-slate-950'
-                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                        }`}
-                      >
-                        {g.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+              <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                <span className="block text-xs font-extrabold text-slate-800">
+                  لوحات كتالوج جرافيـاتو وزخرفي بدون ليزر الـ 6 الأصلية (اضغط للتكبير):
+                </span>
 
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                  {GRAFFIATO_CLASSIC_BOARD_IMAGES.map((board, idx) => {
-                    const targetFam =
-                      board.id === 'classic_j1' || board.id === 'classic_j2'
-                        ? 'jotashield_tex'
-                        : board.id === 'classic_marvex'
-                        ? 'marvex'
-                        : board.id === 'classic_jematex'
-                        ? 'jematex'
-                        : 'marble';
-                    return (
-                      <div
-                        key={board.id}
-                        className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50 flex flex-col"
-                      >
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setBoardLightbox({
-                              boards: GRAFFIATO_CLASSIC_BOARD_IMAGES,
-                              index: idx,
-                            })
-                          }
-                          className="relative aspect-[3/4] w-full overflow-hidden group cursor-pointer"
-                          aria-label={`تكبير ${board.titleAr}`}
-                        >
-                          <img
-                            src={board.url}
-                            alt={board.titleAr}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                          />
-                          <span className="absolute bottom-1 left-1 w-6 h-6 rounded-md bg-slate-950/75 text-white flex items-center justify-center">
-                            <Maximize2 className="w-3 h-3" />
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleSelectFamily(targetFam)}
-                          className="py-1.5 px-1 text-[10px] font-extrabold text-slate-800 hover:text-blue-700 font-mono-nums truncate cursor-pointer"
-                        >
-                          {board.codeRange}
-                        </button>
+                  {GRAFFIATO_CLASSIC_BOARD_IMAGES.map((board, idx) => (
+                    <button
+                      key={board.id}
+                      type="button"
+                      onClick={() =>
+                        setBoardLightbox({
+                          boards: GRAFFIATO_CLASSIC_BOARD_IMAGES,
+                          index: idx,
+                        })
+                      }
+                      className="group rounded-xl border border-slate-200 hover:border-blue-500 bg-slate-50 overflow-hidden text-right transition-all cursor-pointer"
+                    >
+                      <div className="aspect-[4/3] overflow-hidden relative bg-slate-200">
+                        <img
+                          src={board.url}
+                          alt={board.titleAr}
+                          loading="lazy"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                        />
+                        <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-slate-950/75 text-white font-mono-nums text-[9px] font-bold">
+                          ص{board.pageNumber}
+                        </span>
                       </div>
-                    );
-                  })}
+                      <div className="p-1.5">
+                        <div className="font-mono-nums text-[10px] font-extrabold text-slate-900 truncate">
+                          {board.codeRange}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <span className="text-[11px] font-bold text-slate-700">تصفية حسب الملمس:</span>
+                  {(
+                    [
+                      { id: 'all', label: 'الكل (90)' },
+                      { id: 'coarse', label: 'خشن (جرافياتو / مارفكس / جيماتكس)' },
+                      { id: 'medium', label: 'وسط (جوتاشيلد تكسشر)' },
+                      { id: 'fine', label: 'ناعم (ماربل رخامي / ناعم)' },
+                    ] as const
+                  ).map((g) => (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => {
+                        setClassicGradeFilter(g.id);
+                        if (g.id !== 'all') {
+                          setWallTexture(g.id);
+                          setBaseIdByBrand((prev) => ({
+                            ...prev,
+                            graffiato_classic: getClassicBaseIdForGrade(g.id),
+                          }));
+                        }
+                      }}
+                      className={`min-h-[32px] max-w-full px-2.5 py-1 rounded-lg text-[11px] font-bold text-right leading-snug transition-colors cursor-pointer ${
+                        classicGradeFilter === g.id
+                          ? 'bg-amber-400 text-slate-950'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      }`}
+                    >
+                      {g.label}
+                    </button>
+                  ))}
                 </div>
               </div>
             )}
 
-            {/* Saveto Graffiato & Colored Renders Grade Filter (Coarse 3-4mm / Medium 2mm / Fine 1-1.5mm) */}
+            {/* SAVETO Texture Grade Filter */}
             {isSaveto && (
               <div className="pt-3 border-t border-slate-100 space-y-2">
                 <span className="block text-xs font-bold text-slate-800">
@@ -2630,7 +3358,7 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
               </div>
             )}
 
-            {/* Graffiato Texture Grade Sub-Filter (Fine FMC / Medium MC / Coarse Grooved) */}
+            {/* Graffiato Texture Grade Sub-Filter for SIPES */}
             {isSipes && selectedFamilyId === 'graffiato' && (
               <div className="pt-3 border-t border-slate-100 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2766,7 +3494,7 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
             )}
           </section>
 
-          {/* Moulding Profiles Grid OR Color Swatches Grid */}
+          {/* Cards Grid: Mouldings OR Wallpapers OR Decor OR Color Swatches */}
           {isMouldingMode ? (
             filteredMouldings.length === 0 ? (
               <div className="rounded-2xl bg-white border border-slate-200 p-8 text-center space-y-3">
@@ -2836,6 +3564,184 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                           type="button"
                           onClick={() => openMouldingLightbox(profile)}
                           aria-label={`تكبير الصورة الأصلية لكود ${profile.code}`}
+                          title="تكبير الصورة الأصلية"
+                          className="min-w-[28px] min-h-[28px] inline-flex items-center justify-center rounded-md border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-slate-600 hover:text-blue-700 transition-colors cursor-pointer shrink-0"
+                        >
+                          <Maximize2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )
+          ) : isWallpaperMode ? (
+            displayedWallpapers.length === 0 ? (
+              <div className="rounded-2xl bg-white border border-slate-200 p-8 text-center space-y-3">
+                <p className="text-sm font-bold text-slate-800">
+                  لا توجد تصميمات مطابقة للبحث &quot;{searchCode}&quot;
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchByBrand((prev) => ({ ...prev, wallpapers: '' }));
+                    setFamilyByBrand((prev) => ({ ...prev, wallpapers: 'all' }));
+                  }}
+                  className="min-h-[40px] rounded-xl bg-slate-900 text-white px-4 py-2 text-xs font-bold cursor-pointer"
+                >
+                  عرض جميع تصميمات ورق الحائط ({WALLPAPER_ITEMS.length})
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+                  {displayedWallpapers.map((item) => {
+                    const isSelected = selectedWallpaper.id === item.id;
+                    return (
+                      <div
+                        key={item.id}
+                        className={`group rounded-xl border bg-white p-2 text-right transition-all flex flex-col justify-between gap-2 ${
+                          isSelected
+                            ? 'border-blue-600 ring-2 ring-blue-600/25 shadow-sm'
+                            : 'border-slate-200 hover:border-slate-400'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleSelectWallpaper(item)}
+                          className="w-full text-right cursor-pointer flex flex-col gap-2 focus:outline-none"
+                        >
+                          <div className="relative h-28 sm:h-32 w-full rounded-lg border border-slate-200 overflow-hidden bg-slate-100">
+                            <DecorImg
+                              src={item.imageUrl}
+                              alt={`${item.code} ${item.albumTitleAr}`}
+                              loading="lazy"
+                              className="w-full h-full object-cover transition-transform duration-150 group-hover:scale-[1.04]"
+                            />
+                            <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-slate-950/75 text-white text-[9px] font-bold">
+                              رول {item.rollSizeAr}
+                            </span>
+                          </div>
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="font-mono-nums text-xs font-extrabold text-blue-700 truncate">
+                              {item.code}
+                            </div>
+                            <div className="text-xs font-extrabold text-slate-900 truncate">
+                              {item.albumTitleAr}
+                            </div>
+                          </div>
+                        </button>
+
+                        <div className="pt-1 border-t border-slate-100 flex items-center justify-between gap-1.5">
+                          <span className="text-[10px] text-slate-500 truncate">
+                            معاينة على الحائط
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openDecorOrWallpaperLightbox(
+                                `${item.code} — ${item.albumTitleAr}`,
+                                `مقاس الرول: ${item.rollSizeAr}`,
+                                item.imageUrl,
+                                item.id
+                              )
+                            }
+                            aria-label={`تكبير ورق حائط ${item.code}`}
+                            title="تكبير التصميم"
+                            className="min-w-[28px] min-h-[28px] inline-flex items-center justify-center rounded-md border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-slate-600 hover:text-blue-700 transition-colors cursor-pointer shrink-0"
+                          >
+                            <Maximize2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {shouldCapWallpapers && (
+                  <div className="flex justify-center pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllWallpapers(true)}
+                      className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 px-5 py-2.5 text-xs sm:text-sm font-extrabold transition-colors cursor-pointer"
+                    >
+                      <span>عرض جميع تصميمات ورق الحائط ({filteredWallpapers.length} تصميم)</span>
+                    </button>
+                  </div>
+                )}
+              </>
+            )
+          ) : isDecorMode ? (
+            filteredDecorItems.length === 0 ? (
+              <div className="rounded-2xl bg-white border border-slate-200 p-8 text-center space-y-3">
+                <p className="text-sm font-bold text-slate-800">
+                  لا توجد أشكال مطابقة للبحث &quot;{searchCode}&quot;
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchByBrand((prev) => ({ ...prev, [activeBrand]: '' }));
+                    setFamilyByBrand((prev) => ({ ...prev, [activeBrand]: 'all' }));
+                  }}
+                  className="min-h-[40px] rounded-xl bg-slate-900 text-white px-4 py-2 text-xs font-bold cursor-pointer"
+                >
+                  عرض جميع أشكال {brandTitleUpper} ({allDecorItemsInCategory.length})
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+                {filteredDecorItems.map((item) => {
+                  const isSelected = activeDecorItem?.id === item.id;
+                  return (
+                    <div
+                      key={item.id}
+                      className={`group rounded-xl border bg-white p-2 text-right transition-all flex flex-col justify-between gap-2 ${
+                        isSelected
+                          ? 'border-blue-600 ring-2 ring-blue-600/25 shadow-sm'
+                          : 'border-slate-200 hover:border-slate-400'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleSelectDecor(item)}
+                        className="w-full text-right cursor-pointer flex flex-col gap-2 focus:outline-none"
+                      >
+                        <div className="relative h-28 sm:h-32 w-full rounded-lg border border-slate-200 overflow-hidden bg-slate-50">
+                          <DecorImg
+                            src={item.imageUrl}
+                            alt={`${item.code} ${item.subAr}`}
+                            loading="lazy"
+                            className="w-full h-full object-contain p-1 transition-transform duration-150 group-hover:scale-[1.03]"
+                          />
+                        </div>
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="font-mono-nums text-xs font-extrabold text-blue-700 truncate">
+                            {item.code}
+                          </div>
+                          <div className="text-xs font-extrabold text-slate-900 leading-snug line-clamp-2">
+                            {item.subAr}
+                          </div>
+                          <div className="text-[10px] sm:text-[11px] font-semibold text-slate-600 truncate">
+                            {item.dimensionsAr}
+                          </div>
+                        </div>
+                      </button>
+
+                      <div className="pt-1 border-t border-slate-100 flex items-center justify-between gap-1.5">
+                        <span className="text-[10px] text-slate-500 truncate">
+                          عرض على الحائط
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openDecorOrWallpaperLightbox(
+                              `${item.code} — ${item.subAr}`,
+                              item.dimensionsAr,
+                              item.imageUrl,
+                              item.id
+                            )
+                          }
+                          aria-label={`تكبير كود ${item.code}`}
                           title="تكبير الصورة الأصلية"
                           className="min-w-[28px] min-h-[28px] inline-flex items-center justify-center rounded-md border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-slate-600 hover:text-blue-700 transition-colors cursor-pointer shrink-0"
                         >
@@ -3001,14 +3907,14 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
 
           {/* Accuracy Disclaimer */}
           <p className="text-[11px] text-slate-500 leading-relaxed px-1">
-            {isMouldingMode
-              ? 'الأشكال والمقاسات والرموز مطابقة للكتالوج الرسمي المرفق؛ يتم تأكيد الطول والكمية بالمتر أو بالعود قبل التسليم.'
-              : `قد تختلف درجة اللون المعروضة على الشاشة بنسبة طفيفة عن الدهان النهائي بسبب إعدادات الإضاءة وسطوع الشاشة؛ يُعتمد كود ${brandTitleUpper} الرسمي عند التلوين الفعلي بماكينة الكمبيوتر بالمتجر.`}
+            {isVisualAssetMode
+              ? 'الأشكال والمقاسات والرموز مطابقة للكتالوج الرسمي المعتمد؛ يتم تأكيد الكمية والأمتار قبل التوريد.'
+              : `قد تختلف درجة اللون المعروضة على الشاشة بنسبة طفيفة عن الدهان النهائي بسبب إعدادات الإضاءة وسطوع الشاشة؛ يُعتمد كود ${brandTitleUpper} الرسمي عند التلوين الفعلي بالمتجر.`}
           </p>
         </div>
       </div>
 
-      {/* Dedicated Bottom Order Form (Never Blocks Sticky Top Visualizer on Mobile) */}
+      {/* Dedicated Bottom Order Form */}
       <div className="max-w-7xl mx-auto px-2.5 sm:px-6 pb-8">
         <form
           id="studio-order-form"
@@ -3019,7 +3925,11 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
             <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
               {isMouldingMode && activeMouldingProfile
                 ? `طلب وتجهيز كود ${brandTitleUpper} (${activeMouldingProfile.code} — ${activeMouldingProfile.nameAr})`
-                : `تجهيز لون ${
+                : isWallpaperMode
+                ? `طلب وتوريد ورق حائط كود ${selectedWallpaper.code} (${selectedWallpaper.albumTitleAr})`
+                : isDecorMode && activeDecorItem && activeDecorMeta
+                ? `طلب وتوريد ${activeDecorMeta.shortAr} كود ${activeDecorItem.code} (${activeDecorItem.subAr})`
+                : `تجهيز وطلب لون ${
                     isJotun
                       ? 'جوتن'
                       : isSipes
@@ -3035,9 +3945,9 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                       : isGraffiatoClassic
                       ? 'جرافيـاتو بدون ليزر'
                       : 'GLC'
-                  } بالكمبيوتر وطلبه الآن`}
+                  } الآن`}
             </h2>
-            {!isMouldingMode && matchingStoreProduct && (
+            {!isVisualAssetMode && matchingStoreProduct && (
               <button
                 type="button"
                 onClick={() => onOpenProduct(matchingStoreProduct)}
@@ -3052,7 +3962,7 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label className="block text-xs font-bold text-slate-700">
-                  {isMouldingMode ? 'الخامة / النظام:' : `منتج ${brandTitleUpper} المطلوب:`}
+                  {isVisualAssetMode ? 'الخامة / النظام:' : `منتج ${brandTitleUpper} المطلوب:`}
                 </label>
                 <select
                   value={selectedBaseId}
@@ -3069,7 +3979,7 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
 
               <div className="space-y-1">
                 <label className="block text-xs font-bold text-slate-700">
-                  {isMouldingMode ? 'نظام التوريد المطلوب:' : 'حجم العبوة:'}
+                  {isVisualAssetMode ? 'نظام التوريد المطلوب:' : 'حجم العبوة:'}
                 </label>
                 <select
                   value={sizeOption}
@@ -3112,11 +4022,7 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
             <div className="flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs font-bold text-emerald-800">
               <Check className="w-4 h-4 shrink-0" />
               <span>
-                تم إرسال طلب كود {brandTitleUpper}{' '}
-                {isMouldingMode && activeMouldingProfile
-                  ? activeMouldingProfile.code
-                  : primaryShade.code}{' '}
-                لإدارة المتجر وسنتواصل معك فوراً!
+                تم إرسال طلب كود {brandTitleUpper} {activeOrderCode} لإدارة المتجر وسنتواصل معك فوراً!
               </span>
             </div>
           )}
@@ -3131,9 +4037,9 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
               <span>
                 {submitting
                   ? 'جاري الإرسال...'
-                  : isMouldingMode && activeMouldingProfile
-                  ? `طلب كود ${activeMouldingProfile.code}`
-                  : `طلب خلط كود ${primaryShade.code}`}
+                  : isVisualAssetMode
+                  ? `طلب كود ${activeOrderCode}`
+                  : `طلب تلوين كود ${primaryShade.code}`}
               </span>
             </button>
 
@@ -3144,16 +4050,8 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
               onClick={() =>
                 trackAnalyticsEvent({
                   eventType: 'whatsapp_click',
-                  targetId: `${activeBrand}_${
-                    isMouldingMode && activeMouldingProfile
-                      ? activeMouldingProfile.code
-                      : primaryShade.code
-                  }`,
-                  targetLabel: `طلب ${brandTitleUpper} ${
-                    isMouldingMode && activeMouldingProfile
-                      ? activeMouldingProfile.code
-                      : primaryShade.code
-                  }`,
+                  targetId: `${activeBrand}_${activeOrderCode}`,
+                  targetLabel: `طلب ${brandTitleUpper} ${activeOrderCode}`,
                 })
               }
               className="min-h-[44px] mowan-btn-bevel inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 px-4 py-2.5 text-xs sm:text-sm font-bold text-white whitespace-nowrap shrink-0 transition-colors"
@@ -3165,7 +4063,7 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
         </form>
       </div>
 
-      {/* Original Photographed 6-Board Lightbox */}
+      {/* Original Photographed Board / Catalog Lightbox */}
       {boardLightbox && boardLightbox.boards[boardLightbox.index] && (
         <div
           onClick={() => setBoardLightbox(null)}
@@ -3180,7 +4078,9 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                 {boardLightbox.boards[boardLightbox.index].titleAr}
               </h4>
               <p className="text-xs text-slate-300 font-mono-nums">
-                لوحة {boardLightbox.index + 1} من {boardLightbox.boards.length}
+                {boardLightbox.boards.length > 1
+                  ? `لوحة ${boardLightbox.index + 1} من ${boardLightbox.boards.length}`
+                  : boardLightbox.boards[boardLightbox.index].codeRange}
               </p>
             </div>
             <button
@@ -3197,68 +4097,74 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
             onClick={(e) => e.stopPropagation()}
             className="flex-1 flex items-center justify-center max-w-5xl w-full mx-auto my-3 min-h-0"
           >
-            <button
-              type="button"
-              onClick={() =>
-                setBoardLightbox((prev) =>
-                  prev
-                    ? {
-                        ...prev,
-                        index: (prev.index - 1 + prev.boards.length) % prev.boards.length,
-                      }
-                    : null
-                )
-              }
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-slate-900/80 hover:bg-slate-800 text-white border border-slate-700 cursor-pointer shrink-0"
-              aria-label="اللوحة السابقة"
-            >
-              <ChevronRight className="w-5 h-5" />
-            </button>
+            {boardLightbox.boards.length > 1 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setBoardLightbox((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          index: (prev.index - 1 + prev.boards.length) % prev.boards.length,
+                        }
+                      : null
+                  )
+                }
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-slate-900/80 hover:bg-slate-800 text-white border border-slate-700 cursor-pointer shrink-0"
+                aria-label="اللوحة السابقة"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            )}
 
-            <img
+            <DecorImg
               src={boardLightbox.boards[boardLightbox.index].url}
               alt={boardLightbox.boards[boardLightbox.index].titleAr}
               className="max-h-[75vh] max-w-full object-contain rounded-xl mx-2"
             />
 
-            <button
-              type="button"
-              onClick={() =>
-                setBoardLightbox((prev) =>
-                  prev
-                    ? {
-                        ...prev,
-                        index: (prev.index + 1) % prev.boards.length,
-                      }
-                    : null
-                )
-              }
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-slate-900/80 hover:bg-slate-800 text-white border border-slate-700 cursor-pointer shrink-0"
-              aria-label="اللوحة التالية"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
+            {boardLightbox.boards.length > 1 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setBoardLightbox((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          index: (prev.index + 1) % prev.boards.length,
+                        }
+                      : null
+                  )
+                }
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-slate-900/80 hover:bg-slate-800 text-white border border-slate-700 cursor-pointer shrink-0"
+                aria-label="اللوحة التالية"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+            )}
           </div>
 
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="flex flex-wrap items-center justify-center gap-2 max-w-5xl w-full mx-auto"
-          >
-            {boardLightbox.boards.map((b, i) => (
-              <button
-                key={b.id}
-                type="button"
-                onClick={() => setBoardLightbox((prev) => (prev ? { ...prev, index: i } : null))}
-                className={`w-14 h-16 rounded-lg overflow-hidden border-2 shrink-0 cursor-pointer ${
-                  i === boardLightbox.index
-                    ? 'border-amber-400 opacity-100'
-                    : 'border-slate-700 opacity-60 hover:opacity-100'
-                }`}
-              >
-                <img src={b.url} alt="" className="w-full h-full object-cover" />
-              </button>
-            ))}
-          </div>
+          {boardLightbox.boards.length > 1 && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex flex-wrap items-center justify-center gap-2 max-w-5xl w-full mx-auto"
+            >
+              {boardLightbox.boards.map((b, i) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => setBoardLightbox((prev) => (prev ? { ...prev, index: i } : null))}
+                  className={`w-14 h-16 rounded-lg overflow-hidden border-2 shrink-0 cursor-pointer ${
+                    i === boardLightbox.index
+                      ? 'border-amber-400 opacity-100'
+                      : 'border-slate-700 opacity-60 hover:opacity-100'
+                  }`}
+                >
+                  <DecorImg src={b.url} alt="" className="w-full h-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -3268,7 +4174,6 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
           onClick={() => setSampleFullscreenOpen(false)}
           className="fixed inset-0 z-50 bg-slate-950/95 flex flex-col justify-between p-3 sm:p-5 overflow-y-auto"
         >
-          {/* Top Modal Header Bar */}
           <div
             onClick={(e) => e.stopPropagation()}
             className="flex flex-wrap items-center justify-between gap-2 max-w-6xl w-full mx-auto text-white"
@@ -3277,6 +4182,8 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
               <h4 className="text-sm sm:text-base font-extrabold truncate">
                 {isMouldingMode && activeMouldingProfile
                   ? `${brandTitleUpper} ${activeMouldingProfile.code} — ${activeMouldingProfile.nameAr}`
+                  : activeDecorSpec
+                  ? `${brandTitleUpper} ${activeDecorSpec.code} — ${activeDecorSpec.titleAr}`
                   : `${brandTitleUpper} ${primaryShade.code} ${primaryShade.nameAr || primaryShade.nameEn}`}
               </h4>
               <p className="text-[11px] text-slate-300">
@@ -3310,7 +4217,6 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
             </div>
           </div>
 
-          {/* Large Crisp Vector/HD Sample Canvas */}
           <div
             onClick={(e) => e.stopPropagation()}
             className="flex-1 flex items-center justify-center max-w-6xl w-full mx-auto my-2 min-h-0"
@@ -3318,13 +4224,22 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
             <div className="w-full">
               <GlcWallPreview
                 primaryShade={
-                  isMouldingMode
+                  isMouldingMode || isStencilMode
                     ? {
-                        code: activeMouldingProfile?.code || '',
+                        code: activeMouldingProfile?.code || activeDecorSpec?.code || '',
                         hex: mouldingWallHex,
                         nameAr:
                           MOULDING_WALL_BACKDROPS.find((w) => w.hex === mouldingWallHex)?.nameAr ||
                           'جريج دافئ',
+                        brandLabel: brandTitleUpper,
+                        texture: 'smooth',
+                        laserGlitter: false,
+                      }
+                    : isWallpaperMode || isDecorMode
+                    ? {
+                        code: activeDecorSpec?.code || '',
+                        hex: activeDecorMeta?.swatchHex || '#E7E2D8',
+                        nameAr: activeDecorSpec?.titleAr,
                         brandLabel: brandTitleUpper,
                         texture: 'smooth',
                         laserGlitter: false,
@@ -3339,7 +4254,7 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                       }
                 }
                 compareShade={
-                  compareMode && !isMouldingMode
+                  compareMode && !isVisualAssetMode
                     ? {
                         code: compareShade.code,
                         hex: compareShade.hex,
@@ -3354,8 +4269,9 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
                 lighting={lighting}
                 finish={finish}
                 texture={activeWallTexture}
-                hasLaserGlitter={!isMouldingMode && isGraffiatoLaser}
+                hasLaserGlitter={!isVisualAssetMode && isGraffiatoLaser}
                 moulding={activeMouldingSpec}
+                decor={activeDecorSpec}
                 zoom={sampleZoom}
                 onZoomChange={setSampleZoom}
                 enablePanZoom={true}
@@ -3363,7 +4279,6 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
             </div>
           </div>
 
-          {/* Bottom Room & Color Quick-Controls Bar inside Fullscreen Modal */}
           <div
             onClick={(e) => e.stopPropagation()}
             className="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 text-white"
@@ -3387,7 +4302,7 @@ export const GlcColorStudioPage: React.FC<GlcColorStudioPageProps> = ({
               </div>
             )}
 
-            {isMouldingMode && (
+            {(isMouldingMode || isStencilMode) && (
               <div className="flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-1.5">
                   <span className="text-[11px] text-slate-300 font-bold">الحائط:</span>

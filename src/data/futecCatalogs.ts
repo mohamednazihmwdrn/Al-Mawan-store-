@@ -1,6 +1,6 @@
 import { RoomSceneType } from '../components/GlcWallPreview';
 
-export type MouldingBrandId = 'futec_newtec' | 'ps_mlkawy';
+export type MouldingBrandId = 'futec_newtec' | 'ps_artec';
 
 export type MouldingCategoryId =
   | 'corniches'
@@ -69,7 +69,7 @@ export interface MouldingProfileItem {
 
 export const FUTEC_NEWTEC_PDF_URL =
   '/assets/aistudio/______________NEWTEC_2025_e43e98c0.pdf';
-export const PS_MLKAWY_PDF_URL =
+export const PS_ARTEC_PDF_URL =
   '/assets/aistudio/____________________________PS_ac066f9d.pdf';
 
 export const MOULDING_WALL_BACKDROPS = [
@@ -89,7 +89,7 @@ export const MOULDING_FINISH_TINTS = [
   { id: 'anthracite_trim', nameAr: 'فحمي مودرن', hex: '#2B3036' },
 ] as const;
 
-export const PS_MLKAWY_CATEGORIES: MouldingCategoryMeta[] = [
+export const PS_ARTEC_CATEGORIES: MouldingCategoryMeta[] = [
   { id: 'panels', nameAr: 'بانوهات PS', swatchHex: '#CBD5E1' },
   { id: 'corniches', nameAr: 'كرانيش PS', swatchHex: '#94A3B8' },
   { id: 'light_corniches', nameAr: 'كرانيش بيت النور PS', swatchHex: '#FCD34D' },
@@ -110,12 +110,12 @@ export const FUTEC_NEWTEC_CATEGORIES: MouldingCategoryMeta[] = [
   { id: 'exterior', nameAr: 'كرانيش واجهات خارجية', swatchHex: '#A8A29E' },
 ];
 
-// ===================== 1) كتالوج ملكاوي جروب 2026 — خامات PS (RT ARTEC) =====================
-const PS_MLKAWY_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 'pageImageUrl'>[] = [
+// ===================== 1) كتالوج بانوهات وكرانيش PS ARTEC =====================
+const PS_ARTEC_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 'pageImageUrl'>[] = [
   // Page 2: بانوهات PS
   {
     id: 'ps_rt02',
-    brand: 'ps_mlkawy',
+    brand: 'ps_artec',
     code: 'RT02',
     categoryId: 'panels',
     nameAr: 'بانوه PS رفيع كلاسيك',
@@ -127,7 +127,7 @@ const PS_MLKAWY_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 
   },
   {
     id: 'ps_rt41',
-    brand: 'ps_mlkawy',
+    brand: 'ps_artec',
     code: 'RT41',
     categoryId: 'panels',
     nameAr: 'بانوه PS مدرج ناعم',
@@ -139,7 +139,7 @@ const PS_MLKAWY_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 
   },
   {
     id: 'ps_rt04',
-    brand: 'ps_mlkawy',
+    brand: 'ps_artec',
     code: 'RT04',
     categoryId: 'panels',
     nameAr: 'بانوه PS وسط كلاسيك',
@@ -151,7 +151,7 @@ const PS_MLKAWY_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 
   },
   {
     id: 'ps_rt42',
-    brand: 'ps_mlkawy',
+    brand: 'ps_artec',
     code: 'RT42',
     categoryId: 'panels',
     nameAr: 'بانوه PS مقوس وسط',
@@ -163,7 +163,7 @@ const PS_MLKAWY_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 
   },
   {
     id: 'ps_rt38',
-    brand: 'ps_mlkawy',
+    brand: 'ps_artec',
     code: 'RT38',
     categoryId: 'panels',
     nameAr: 'بانوه PS عريض فاخر',
@@ -177,7 +177,7 @@ const PS_MLKAWY_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 
   // Page 3: كرانيش PS
   {
     id: 'ps_rt09',
-    brand: 'ps_mlkawy',
+    brand: 'ps_artec',
     code: 'RT09',
     categoryId: 'corniches',
     nameAr: 'كرنيشة PS ناعمة',
@@ -189,7 +189,7 @@ const PS_MLKAWY_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 
   },
   {
     id: 'ps_rt101',
-    brand: 'ps_mlkawy',
+    brand: 'ps_artec',
     code: 'RT101',
     categoryId: 'corniches',
     nameAr: 'كرنيشة PS مودرن ستيب',
@@ -201,7 +201,7 @@ const PS_MLKAWY_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 
   },
   {
     id: 'ps_rt18',
-    brand: 'ps_mlkawy',
+    brand: 'ps_artec',
     code: 'RT18',
     categoryId: 'corniches',
     nameAr: 'كرنيشة PS مدرجة وسط',
@@ -213,7 +213,7 @@ const PS_MLKAWY_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 
   },
   {
     id: 'ps_rt102',
-    brand: 'ps_mlkawy',
+    brand: 'ps_artec',
     code: 'RT102',
     categoryId: 'corniches',
     nameAr: 'كرنيشة PS كبيرة متدرجة',
@@ -225,7 +225,7 @@ const PS_MLKAWY_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 
   },
   {
     id: 'ps_rt57',
-    brand: 'ps_mlkawy',
+    brand: 'ps_artec',
     code: 'RT57',
     categoryId: 'corniches',
     nameAr: 'كرنيشة PS أنيقة 4.3 سم',
@@ -237,7 +237,7 @@ const PS_MLKAWY_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 
   },
   {
     id: 'ps_rt16',
-    brand: 'ps_mlkawy',
+    brand: 'ps_artec',
     code: 'RT16',
     categoryId: 'corniches',
     nameAr: 'كرنيشة PS طولية سقوط 7.5',
@@ -249,7 +249,7 @@ const PS_MLKAWY_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 
   },
   {
     id: 'ps_rt19',
-    brand: 'ps_mlkawy',
+    brand: 'ps_artec',
     code: 'RT19',
     categoryId: 'corniches',
     nameAr: 'كرنيشة PS عريضة كلاسيك',
@@ -261,7 +261,7 @@ const PS_MLKAWY_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 
   },
   {
     id: 'ps_rt58',
-    brand: 'ps_mlkawy',
+    brand: 'ps_artec',
     code: 'RT58',
     categoryId: 'corniches',
     nameAr: 'كرنيشة PS جامبو للصالات',
@@ -273,7 +273,7 @@ const PS_MLKAWY_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 
   },
   {
     id: 'ps_rt121',
-    brand: 'ps_mlkawy',
+    brand: 'ps_artec',
     code: 'RT121',
     categoryId: 'corniches',
     nameAr: 'كرنيشة PS فلات مودرن 13 سم',
@@ -287,7 +287,7 @@ const PS_MLKAWY_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 
   // Page 4: كرانيش بيت النور PS
   {
     id: 'ps_rt020',
-    brand: 'ps_mlkawy',
+    brand: 'ps_artec',
     code: 'RT020',
     categoryId: 'light_corniches',
     nameAr: 'كرنيشة بيت نور LED وسط',
@@ -300,7 +300,7 @@ const PS_MLKAWY_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 
   },
   {
     id: 'ps_rt050',
-    brand: 'ps_mlkawy',
+    brand: 'ps_artec',
     code: 'RT050',
     categoryId: 'light_corniches',
     nameAr: 'كرنيشة بيت نور LED عريضة',
@@ -315,7 +315,7 @@ const PS_MLKAWY_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 
   // Page 5: وزر أرضيات PS
   {
     id: 'ps_rt07',
-    brand: 'ps_mlkawy',
+    brand: 'ps_artec',
     code: 'RT07',
     categoryId: 'skirtings',
     nameAr: 'وزرة أرضيات PS بإضاءة ليد سفلية',
@@ -328,7 +328,7 @@ const PS_MLKAWY_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 
   },
   {
     id: 'ps_rt15',
-    brand: 'ps_mlkawy',
+    brand: 'ps_artec',
     code: 'RT15',
     categoryId: 'skirtings',
     nameAr: 'وزرة أرضيات PS فاخرة 15 سم',
@@ -340,7 +340,7 @@ const PS_MLKAWY_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 
   },
   {
     id: 'ps_rt33',
-    brand: 'ps_mlkawy',
+    brand: 'ps_artec',
     code: 'RT33',
     categoryId: 'skirtings',
     nameAr: 'وزرة أرضيات PS كلاسيك 10 سم',
@@ -354,7 +354,7 @@ const PS_MLKAWY_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 
   // Page 6: زوايا الحوائط PS
   {
     id: 'ps_rt32',
-    brand: 'ps_mlkawy',
+    brand: 'ps_artec',
     code: 'RT32',
     categoryId: 'angles',
     nameAr: 'زاوية حماية أركان الحوائط PS',
@@ -366,7 +366,7 @@ const PS_MLKAWY_RAW: Omit<MouldingProfileItem, 'imageUrl' | 'appliedImageUrl' | 
   },
 ];
 
-export const PS_MLKAWY_PROFILES: MouldingProfileItem[] = PS_MLKAWY_RAW.map((item) => ({
+export const PS_ARTEC_PROFILES: MouldingProfileItem[] = PS_ARTEC_RAW.map((item) => ({
   ...item,
   imageUrl: `/assets/futec/ps/${item.id}.jpg`,
   appliedImageUrl: `/assets/futec/applied/${item.id}.png`,
@@ -628,6 +628,14 @@ const NEWTEC_RAW: CompactNewtecRow[] = [
   ['030', 'exterior', 'إفريز واجهة بارز 15×30', '15×30 سم · طول 240 سم', '240 سم', 'exterior_corniche', 'wide', 61, 'exterior'],
   ['017', 'exterior', 'إفريز شباك وبلكونة 13×17', '13×17 سم · طول 240 سم', '240 سم', 'exterior_corniche', 'slim', 61, 'exterior'],
   ['060', 'exterior', 'كرنيشة واجهة قصر 40×60 جامبو', '40×60 سم · طول 240 سم', '240 سم', 'exterior_corniche', 'wide', 61, 'exterior'],
+
+  // ---- CIRCULAR PANELS (بانوه دوران جاهز للتركيب K240 / K11) ----
+  ['CR 240_1', 'panels', 'بانوه دوران دائري جاهز للتركيب CR 240 (قطر 50)', 'قطر 50 سم (متوافق مع K240)', 'دائرة كاملة', 'panel_ornate', 'wide', 63, 'salon'],
+  ['CR 240_2', 'panels', 'بانوه دوران دائري جاهز للتركيب CR 240 (قطر 36)', 'قطر 36 سم (متوافق مع K240)', 'دائرة كاملة', 'panel_ornate', 'medium', 63, 'living'],
+  ['CR 240_3', 'panels', 'بانوه دوران دائري جاهز للتركيب CR 240 (قطر 24)', 'قطر 24 سم (متوافق مع K240)', 'دائرة كاملة', 'panel_ornate', 'slim', 63, 'bedroom'],
+  ['CR 11_1', 'panels', 'بانوه دوران دائري جاهز للتركيب CR 11 (قطر 50)', 'قطر 50 سم (متوافق مع K11)', 'دائرة كاملة', 'panel_ornate', 'wide', 64, 'salon'],
+  ['CR 11_2', 'panels', 'بانوه دوران دائري جاهز للتركيب CR 11 (قطر 36)', 'قطر 36 سم (متوافق مع K11)', 'دائرة كاملة', 'panel_ornate', 'medium', 64, 'living'],
+  ['CR 11_3', 'panels', 'بانوه دوران دائري جاهز للتركيب CR 11 (قطر 24)', 'قطر 24 سم (متوافق مع K11)', 'دائرة كاملة', 'panel_ornate', 'slim', 64, 'bedroom'],
 ];
 
 const NEWTEC_CROWN_CODES = new Set(['K 240', 'K 220']);
@@ -666,7 +674,12 @@ export const FUTEC_NEWTEC_PROFILES: MouldingProfileItem[] = NEWTEC_RAW.map((row,
           cornerKind: NEWTEC_CROWN_CODES.has(row[0]) ? ('crown' as const) : ('corner' as const),
         }
       : {}),
-    pageImageUrl: `/assets/futec/pages/nt-p${String(row[7]).padStart(2, '0')}.jpg`,
+    pageImageUrl:
+      row[7] === 63
+        ? '/assets/futec/newtec/nt_doran_240_sheet.jpg'
+        : row[7] === 64
+        ? '/assets/futec/newtec/nt_doran_11_sheet.jpg'
+        : `/assets/futec/pages/nt-p${String(row[7]).padStart(2, '0')}.jpg`,
     recommendedScene: row[8],
   };
 });

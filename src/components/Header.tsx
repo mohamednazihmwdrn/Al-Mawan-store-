@@ -84,8 +84,8 @@ export const Header: React.FC<HeaderProps> = ({
     },
     {
       id: 'glc_colors',
-      label: 'كمبيوتر الألوان والديكور',
-      subtitle: 'GLC · جوتن · سايبس · سكيب · CMB · جرافيـاتو · فيوتك NEWTEC · بانوهات PS',
+      label: 'الكتالوجات',
+      subtitle: 'دهانات · جرافيـاتو · فيوتك · PS · ورق حائط · بديل خشب ورخام وحجر · شيبورد',
       icon: <Palette className="w-5 h-5 shrink-0" />,
       visible: config.visibility.colorStudio,
     },
@@ -115,7 +115,7 @@ export const Header: React.FC<HeaderProps> = ({
   const desktopNavItems: { label: string; page: StorefrontPage; visible: boolean }[] = [
     { label: 'المنتجات', page: 'home', visible: true },
     { label: 'الأقسام والبحث', page: 'categories', visible: true },
-    { label: 'كمبيوتر الألوان', page: 'glc_colors', visible: config.visibility.colorStudio },
+    { label: 'الكتالوجات', page: 'glc_colors', visible: config.visibility.colorStudio },
     { label: 'العلامات التجارية', page: 'brands', visible: config.visibility.brands && config.brands.length > 0 },
     { label: 'تواصل معنا', page: 'contact', visible: config.visibility.contact },
   ];
@@ -299,9 +299,9 @@ export const Header: React.FC<HeaderProps> = ({
                       <div className="flex items-center gap-3 min-w-0">
                         <Palette className="w-5 h-5 text-amber-400 shrink-0" />
                         <div className="min-w-0">
-                          <div className="text-sm font-bold truncate">استوديو كمبيوتر الألوان</div>
+                          <div className="text-sm font-bold truncate">استوديو الكتالوجات والألوان</div>
                           <div className="text-[11px] text-slate-400 truncate">
-                            خلط وتجهيز أكواد الألوان والكتالوجات
+                            تصفح الكتالوجات وتجهيز الأكواد بالكمبيوتر
                           </div>
                         </div>
                       </div>

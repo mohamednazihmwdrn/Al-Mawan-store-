@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { isLightHex } from '../data/glcColors';
 import { GraffiatoTextureGrade } from '../data/sipesColors';
 import { MouldingCategoryId, MouldingPatternKind } from '../data/futecCatalogs';
+import { useDecorAssetUrl } from '../lib/decorAssetPack';
 
 export type RoomSceneType =
   | 'living'
@@ -41,6 +42,31 @@ export interface MouldingPreviewSpec {
   cornerKind?: 'corner' | 'crown';
 }
 
+export type DecorRenderKind =
+  | 'wallpaper'
+  | 'marble'
+  | 'stone'
+  | 'chipboard'
+  | 'wood_slat'
+  | 'pvc_box'
+  | 'plant'
+  | 'sticker'
+  | 'stencil'
+  | 'angle'
+  | 'tool';
+
+export interface DecorPreviewSpec {
+  id: string;
+  code: string;
+  titleAr: string;
+  subAr?: string;
+  kind: DecorRenderKind;
+  imageUrl: string;
+  textureUrl?: string;
+  maskUrl?: string;
+  stencilHex?: string;
+}
+
 interface GlcWallPreviewProps {
   primaryShade: WallPreviewShade;
   compareShade: WallPreviewShade | null;
@@ -50,6 +76,7 @@ interface GlcWallPreviewProps {
   texture?: WallTextureType;
   hasLaserGlitter?: boolean;
   moulding?: MouldingPreviewSpec | null;
+  decor?: DecorPreviewSpec | null;
   zoom?: number;
   onZoomChange?: (nextZoom: number) => void;
   enablePanZoom?: boolean;
@@ -123,6 +150,7 @@ export const GlcWallPreview: React.FC<GlcWallPreviewProps> = ({
   texture = 'smooth',
   hasLaserGlitter = false,
   moulding = null,
+  decor = null,
   zoom: controlledZoom,
   onZoomChange,
   enablePanZoom = false,
@@ -152,11 +180,14 @@ export const GlcWallPreview: React.FC<GlcWallPreviewProps> = ({
     moved: boolean;
   } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const resolvedDecorImageUrl = useDecorAssetUrl(decor?.imageUrl);
+  const resolvedDecorTextureUrl = useDecorAssetUrl(decor?.textureUrl || decor?.imageUrl);
+  const resolvedDecorMaskUrl = useDecorAssetUrl(decor?.maskUrl || decor?.imageUrl);
 
-  // Reset custom pan when profile, scene, or zoom=1 resets so zoom auto-focuses the installed item
+  // Reset custom pan when profile, decor, scene, or zoom=1 resets so zoom auto-focuses the installed item
   useEffect(() => {
     setPanOffset(null);
-  }, [moulding?.code, moulding?.appliedImageUrl, scene, activeZoom <= 1]);
+  }, [moulding?.code, moulding?.appliedImageUrl, decor?.code, decor?.imageUrl, scene, activeZoom <= 1]);
 
   const vbW = 960 / activeZoom;
   const vbH = 540 / activeZoom;
@@ -233,7 +264,7 @@ export const GlcWallPreview: React.FC<GlcWallPreviewProps> = ({
     });
   };
 
-  const isSplit = Boolean(compareShade) && !moulding;
+  const isSplit = Boolean(compareShade) && !moulding && !decor;
   const activeTexture: WallTextureType = texture;
   const compareTexture: WallTextureType =
     compareShade?.texture && compareShade.texture !== 'smooth'
@@ -367,7 +398,9 @@ export const GlcWallPreview: React.FC<GlcWallPreviewProps> = ({
         onPointerCancel={handlePointerUp}
         onDoubleClick={handleDoubleClick}
         aria-label={
-          moulding
+          decor
+            ? `معاينة ${decor.titleAr} كود ${decor.code} في ${SCENE_LABELS_AR[scene]}`
+            : moulding
             ? `معاينة ${moulding.brandLabel} كود ${moulding.code} (${moulding.nameAr}) في ${SCENE_LABELS_AR[scene]}`
             : `معاينة لون ${primaryShade.brandLabel || ''} ${primaryShade.code} على ${SCENE_LABELS_AR[scene]}`
         }
@@ -379,6 +412,134 @@ export const GlcWallPreview: React.FC<GlcWallPreviewProps> = ({
             <feBlend mode="multiply" in="SourceGraphic" in2="tint" result="tinted" />
             <feComposite operator="in" in="tinted" in2="SourceAlpha" />
           </filter>
+
+          <filter id={`${uid}-stencil-tint`} colorInterpolationFilters="sRGB">
+            <feFlood floodColor={decor?.stencilHex || '#B69567'} floodOpacity="0.95" result="stcol" />
+            <feComposite operator="in" in="stcol" in2="SourceAlpha" />
+          </filter>
+
+          {decor && (
+            <>
+              <pattern
+                id={`${uid}-decor-wall-pat`}
+                width={
+                  decor.kind === 'wood_slat'
+                    ? scene === 'wall'
+                      ? 58
+                      : 44
+                    : decor.kind === 'plant'
+                    ? scene === 'wall'
+                      ? 144
+                      : 96
+                    : decor.kind === 'marble' || decor.kind === 'chipboard'
+                    ? scene === 'wall'
+                      ? 480
+                      : 290
+                    : decor.kind === 'stone'
+                    ? scene === 'wall'
+                      ? 320
+                      : 210
+                    : scene === 'wall'
+                    ? 480
+                    : 320
+                }
+                height={
+                  decor.kind === 'wood_slat'
+                    ? scene === 'wall'
+                      ? 404
+                      : 374
+                    : decor.kind === 'plant'
+                    ? scene === 'wall'
+                      ? 144
+                      : 96
+                    : decor.kind === 'marble' || decor.kind === 'chipboard'
+                    ? scene === 'wall'
+                      ? 432
+                      : 396
+                    : decor.kind === 'stone'
+                    ? scene === 'wall'
+                      ? 260
+                      : 185
+                    : scene === 'wall'
+                    ? 432
+                    : 320
+                }
+                x={scene === 'wall' ? 0 : 92}
+                y={scene === 'wall' ? 0 : 24}
+                patternUnits="userSpaceOnUse"
+              >
+                {resolvedDecorTextureUrl && (
+                  <image
+                    href={resolvedDecorTextureUrl}
+                    width={
+                      decor.kind === 'wood_slat'
+                        ? scene === 'wall'
+                          ? 58
+                          : 44
+                        : decor.kind === 'plant'
+                        ? scene === 'wall'
+                          ? 144
+                          : 96
+                        : decor.kind === 'marble' || decor.kind === 'chipboard'
+                        ? scene === 'wall'
+                          ? 480
+                          : 290
+                        : decor.kind === 'stone'
+                        ? scene === 'wall'
+                          ? 320
+                          : 210
+                        : scene === 'wall'
+                        ? 480
+                        : 320
+                    }
+                    height={
+                      decor.kind === 'wood_slat'
+                        ? scene === 'wall'
+                          ? 404
+                          : 374
+                        : decor.kind === 'plant'
+                        ? scene === 'wall'
+                          ? 144
+                          : 96
+                        : decor.kind === 'marble' || decor.kind === 'chipboard'
+                        ? scene === 'wall'
+                          ? 432
+                          : 396
+                        : decor.kind === 'stone'
+                        ? scene === 'wall'
+                          ? 260
+                          : 185
+                        : scene === 'wall'
+                        ? 432
+                        : 320
+                    }
+                    preserveAspectRatio={decor.kind === 'wood_slat' ? 'none' : 'xMidYMid slice'}
+                  />
+                )}
+              </pattern>
+
+              <pattern
+                id={`${uid}-decor-stencil-pat`}
+                width={scene === 'wall' ? 170 : 124}
+                height={scene === 'wall' ? 170 : 124}
+                x={scene === 'wall' ? 32 : 120}
+                y={scene === 'wall' ? 24 : 44}
+                patternUnits="userSpaceOnUse"
+              >
+                {resolvedDecorMaskUrl && (
+                  <image
+                    href={resolvedDecorMaskUrl}
+                    x="10"
+                    y="10"
+                    width={scene === 'wall' ? 150 : 104}
+                    height={scene === 'wall' ? 150 : 104}
+                    preserveAspectRatio="xMidYMid meet"
+                    filter={decor.maskUrl ? `url(#${uid}-stencil-tint)` : undefined}
+                  />
+                )}
+              </pattern>
+            </>
+          )}
 
           <filter id={`${uid}-mould-shadow`} x="-10%" y="-10%" width="125%" height="130%">
             <feDropShadow dx="0" dy="2.5" stdDeviation="2.5" floodColor="#0f172a" floodOpacity="0.28" />
@@ -1037,9 +1198,32 @@ export const GlcWallPreview: React.FC<GlcWallPreviewProps> = ({
                   </g>
                 ) : null}
 
-                {/* Exterior Wood Slat Cladding Override */}
+                {/* Exterior Wood Slat Cladding / Stone / Plant Override */}
                 {moulding.patternKind.startsWith('wood_') && realTexHref && (
                   <rect x="580" y="286" width="224" height="146" fill={`url(#${uid}-real-ext-wood)`} />
+                )}
+              </g>
+            )}
+
+            {/* Exterior Decor Override (Stone Panels / Wood Slats / Plant Wall / Frosted Stickers) */}
+            {decor && (decor.kind === 'stone' || decor.kind === 'wood_slat' || decor.kind === 'plant' || decor.kind === 'marble') && (
+              <g pointerEvents="none">
+                {decor.kind === 'stone' ? (
+                  <>
+                    <rect x="438" y="48" width="392" height="384" fill={`url(#${uid}-decor-wall-pat)`} />
+                    <rect x="438" y="48" width="392" height="384" fill={`url(#${uid}-ext-sun)`} />
+                    <rect x="36" y="328" width="380" height="104" fill={`url(#${uid}-decor-wall-pat)`} />
+                  </>
+                ) : (
+                  <rect
+                    x="580"
+                    y="286"
+                    width="224"
+                    height="146"
+                    fill={`url(#${uid}-decor-wall-pat)`}
+                    stroke="#1E242B"
+                    strokeWidth="1.5"
+                  />
                 )}
               </g>
             )}
@@ -1062,6 +1246,173 @@ export const GlcWallPreview: React.FC<GlcWallPreviewProps> = ({
                 {primaryTexUrl && <rect x="0" y="0" width="960" height="432" fill={primaryTexUrl} pointerEvents="none" />}
                 {primaryGlitter && <rect x="0" y="0" width="960" height="432" fill={laserPatternUrl} pointerEvents="none" />}
               </>
+            )}
+
+            {/* Decor Wall Application Layer (Wallpapers / Marble / Stone / Chipboard / Wood Slats / Plants / Stencils / Stickers / PVC Boxes / Angles) */}
+            {decor && (
+              <g pointerEvents="none">
+                {(decor.kind === 'wallpaper' ||
+                  decor.kind === 'marble' ||
+                  decor.kind === 'stone' ||
+                  decor.kind === 'chipboard') && (
+                  <>
+                    <rect
+                      x={scene === 'wall' ? 0 : 92}
+                      y={scene === 'wall' ? 0 : 24}
+                      width={scene === 'wall' ? 960 : 868}
+                      height={scene === 'wall' ? 432 : 396}
+                      fill={`url(#${uid}-decor-wall-pat)`}
+                    />
+                    {scene !== 'wall' && (
+                      <polygon
+                        points="0,0 92,26 92,418 0,446"
+                        fill={`url(#${uid}-decor-wall-pat)`}
+                      />
+                    )}
+                    {decor.kind === 'marble' && (
+                      <rect
+                        x={scene === 'wall' ? 0 : 92}
+                        y={scene === 'wall' ? 0 : 24}
+                        width={scene === 'wall' ? 960 : 868}
+                        height={scene === 'wall' ? 432 : 396}
+                        fill={`url(#${uid}-sheen)`}
+                        opacity="0.7"
+                      />
+                    )}
+                  </>
+                )}
+
+                {decor.kind === 'wood_slat' && (
+                  <g filter={scene !== 'wall' ? `url(#${uid}-mould-shadow)` : undefined}>
+                    <rect
+                      x={scene === 'wall' ? 0 : 245}
+                      y={scene === 'wall' ? 0 : 24}
+                      width={scene === 'wall' ? 960 : 470}
+                      height={scene === 'wall' ? 404 : 374}
+                      fill={`url(#${uid}-decor-wall-pat)`}
+                    />
+                    {scene !== 'wall' && (
+                      <rect
+                        x="245"
+                        y="24"
+                        width="470"
+                        height="374"
+                        fill="none"
+                        stroke="#0f172a"
+                        strokeOpacity="0.22"
+                        strokeWidth="2"
+                      />
+                    )}
+                  </g>
+                )}
+
+                {decor.kind === 'pvc_box' && resolvedDecorImageUrl && (
+                  <g filter={`url(#${uid}-mould-shadow)`}>
+                    {(scene === 'wall'
+                      ? [70, 145, 220, 295, 370, 445, 520, 595, 670, 745, 820, 895]
+                      : [148, 188, 228, 720, 760, 800]
+                    ).map((bx) => (
+                      <image
+                        key={bx}
+                        href={resolvedDecorImageUrl}
+                        x={bx}
+                        y={scene === 'wall' ? 16 : 24}
+                        width={scene === 'wall' ? 42 : 24}
+                        height={scene === 'wall' ? 392 : 374}
+                        preserveAspectRatio="none"
+                      />
+                    ))}
+                  </g>
+                )}
+
+                {decor.kind === 'plant' && (
+                  <g filter={scene !== 'wall' ? `url(#${uid}-mould-shadow)` : undefined}>
+                    <rect
+                      x={scene === 'wall' ? 0 : 220}
+                      y={scene === 'wall' ? 0 : 42}
+                      width={scene === 'wall' ? 960 : 520}
+                      height={scene === 'wall' ? 404 : 326}
+                      fill={`url(#${uid}-decor-wall-pat)`}
+                    />
+                    {scene !== 'wall' && (
+                      <rect
+                        x="220"
+                        y="42"
+                        width="520"
+                        height="326"
+                        fill="none"
+                        stroke="#4E3824"
+                        strokeWidth="6"
+                      />
+                    )}
+                  </g>
+                )}
+
+                {decor.kind === 'stencil' && (
+                  <rect
+                    x={scene === 'wall' ? 0 : 92}
+                    y={scene === 'wall' ? 0 : 24}
+                    width={scene === 'wall' ? 960 : 868}
+                    height={scene === 'wall' ? 404 : 372}
+                    fill={`url(#${uid}-decor-stencil-pat)`}
+                    opacity={decor.maskUrl ? 0.92 : 0.42}
+                  />
+                )}
+
+                {decor.kind === 'sticker' && (
+                  <g>
+                    <rect
+                      x={scene === 'wall' ? 0 : scene === 'bathroom' ? 136 : 240}
+                      y={scene === 'wall' ? 0 : scene === 'bathroom' ? 138 : 66}
+                      width={scene === 'wall' ? 960 : scene === 'bathroom' ? 142 : 480}
+                      height={scene === 'wall' ? 404 : scene === 'bathroom' ? 282 : 260}
+                      fill={`url(#${uid}-decor-wall-pat)`}
+                      opacity={0.92}
+                    />
+                    {scene !== 'wall' && (
+                      <rect
+                        x={scene === 'bathroom' ? 136 : 240}
+                        y={scene === 'bathroom' ? 138 : 66}
+                        width={scene === 'bathroom' ? 142 : 480}
+                        height={scene === 'bathroom' ? 282 : 260}
+                        fill="none"
+                        stroke="#94A3B8"
+                        strokeWidth="2.5"
+                      />
+                    )}
+                  </g>
+                )}
+
+                {decor.kind === 'angle' && resolvedDecorImageUrl && (
+                  <g filter={`url(#${uid}-mould-shadow)`}>
+                    {(scene === 'wall' ? [48, 280, 520, 760, 900] : [82, 922]).map((ax) => (
+                      <image
+                        key={ax}
+                        href={resolvedDecorImageUrl}
+                        x={ax}
+                        y="24"
+                        width={scene === 'wall' ? 28 : 22}
+                        height="396"
+                        preserveAspectRatio="none"
+                      />
+                    ))}
+                  </g>
+                )}
+
+                {decor.kind === 'tool' && resolvedDecorImageUrl && (
+                  <g>
+                    <rect x="250" y="56" width="460" height="310" rx="18" fill="#FFFFFF" fillOpacity="0.94" stroke="#E2E8F0" strokeWidth="2" filter={`url(#${uid}-mould-shadow)`} />
+                    <image
+                      href={resolvedDecorImageUrl}
+                      x="275"
+                      y="72"
+                      width="410"
+                      height="278"
+                      preserveAspectRatio="xMidYMid meet"
+                    />
+                  </g>
+                )}
+              </g>
             )}
 
             {/* Angled Left Return Wall */}

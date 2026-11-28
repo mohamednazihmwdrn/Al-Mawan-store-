@@ -18,7 +18,7 @@ const PAGE_LABELS: Record<StorefrontPage, string> = {
   home: 'الرئيسية والمنتجات',
   categories: 'الأقسام والبحث',
   glc_colors:
-    'كمبيوتر الألوان والديكور (GLC · جوتن · سايبس · سكيب · CMB · جرافيـاتو · فيوتك · PS)',
+    'الكتالوجات (GLC · جوتن · سايبس · سكيب · CMB · جرافيـاتو · فيوتك · PS · ورق الحائط · الديكور)',
   brands: 'العلامات التجارية',
   about: 'عن المتجر',
   contact: 'تواصل معنا',
@@ -331,7 +331,7 @@ function AppShell() {
       trackAnalyticsEvent({
         eventType: 'page_view',
         targetId: 'color_studio',
-        targetLabel: 'كمبيوتر الألوان',
+        targetLabel: 'الكتالوجات',
       });
     }
   }, [commitNavigation, isDashboardView]);

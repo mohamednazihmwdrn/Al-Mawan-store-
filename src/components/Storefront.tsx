@@ -47,71 +47,65 @@ interface StorefrontProps {
   onSelectBrandCode: (brandCode: string) => void;
 }
 
-const GLC_PREVIEW_CHIPS = [
-  { code: 'N03000', hex: '#F7F4F0' },
-  { code: 'Y05020', hex: '#F6F0E4' },
-  { code: 'Y21010', hex: '#E9D8B7' },
-  { code: 'Y31510', hex: '#DEC8AB' },
-  { code: 'Y70515', hex: '#FCD5C3' },
-  { code: 'B12020', hex: '#90B5BF' },
-  { code: 'G32020', hex: '#ACBF9C' },
-  { code: 'R10200', hex: '#ECBAB9' },
-] as const;
+interface PreviewChip {
+  code: string;
+  name: string;
+  hex: string;
+}
 
-const JOTUN_PREVIEW_CHIPS = [
-  { code: '7627', name: 'ريفرش', hex: '#CACFC3' },
+const GLC_PREVIEW_CHIPS: PreviewChip[] = [
+  { code: 'N03000', name: 'أوف وايت', hex: '#F7F4F0' },
+  { code: 'Y85005', name: 'رمادي دافئ', hex: '#8C7E7A' },
+  { code: 'Y12040', name: 'أصفر رملي', hex: '#D5AC5C' },
+  { code: 'Y42020', name: 'خوخي ناعم', hex: '#D5AB88' },
+  { code: 'R05200', name: 'وردي فاتح', hex: '#FAC8C5' },
+  { code: 'B31010', name: 'أزرق ثلجي', hex: '#C5DCDD' },
+];
+
+const JOTUN_PREVIEW_CHIPS: PreviewChip[] = [
   { code: '1001', name: 'إغّ وايت', hex: '#EFEDE3' },
-  { code: '1622', name: 'رفلكشن', hex: '#EBE9E2' },
-  { code: '1024', name: 'تايملس', hex: '#E0DDD3' },
-  { code: '10679', name: 'واشد لينن', hex: '#C9C3B6' },
-  { code: '12078', name: 'كمفرت غراي', hex: '#BEB9AF' },
-  { code: '8281', name: 'بايل لندين', hex: '#C7C6B6' },
-  { code: '4477', name: 'دكو بلو', hex: '#525C64' },
-] as const;
+  { code: '1233', name: 'موهير', hex: '#A49A8B' },
+  { code: '3226', name: 'بيري كراش', hex: '#C6838D' },
+  { code: '5107', name: 'مستشيفس إيفنينغ', hex: '#84A6AE' },
+  { code: '7699', name: 'سوفستيكيتد جرين', hex: '#616F65' },
+  { code: '1536', name: 'برنت ارشي', hex: '#C99765' },
+];
 
-const SIPES_PREVIEW_CHIPS = [
-  { code: 'S089', name: 'بلاستيك فاتح', hex: '#FEEFCB' },
-  { code: '936', name: 'بيج إنامل', hex: '#DFD1C0' },
-  { code: '952', name: 'تركواز', hex: '#B3D5C3' },
-  { code: '684 FMC', name: 'جرافيـاتو رملي', hex: '#CCC4AA' },
-  { code: 'S 4469', name: 'دوكو سماوي', hex: '#539ECF' },
-  { code: '1220 (BLUE)', name: 'إيبوكسي مسابح', hex: '#0098D6' },
-  { code: 'S 6575', name: 'دوكو برتقالي', hex: '#E34521' },
-  { code: 'YELLOW', name: 'تخطيط طرق', hex: '#E7900E' },
-] as const;
+const SIPES_PREVIEW_CHIPS: PreviewChip[] = [
+  { code: 'M200', name: 'أبيض كريمي', hex: '#FEFDF1' },
+  { code: 'G126', name: 'عاجي فاتح', hex: '#FEF7F2' },
+  { code: 'N078', name: 'ذهبي مشرق', hex: '#DEC82A' },
+  { code: '6991', name: 'أخضر زاهي', hex: '#2C6631' },
+  { code: 'S 0815', name: 'كريمي', hex: '#FFDFA6' },
+  { code: 'G057', name: 'لؤلؤي ناعم', hex: '#FBFCF1' },
+];
 
-const SAVETO_PREVIEW_CHIPS = [
-  { code: 'SAV-C01', name: 'أبيض خشن 3مم', hex: '#F3F1EC' },
-  { code: 'SAV-C03', name: 'حجر رملي خشن', hex: '#DFCFAF' },
-  { code: 'SAV-C07', name: 'تيراكوتا خشن', hex: '#C8895F' },
-  { code: 'SAV-M06', name: 'أوكر متوسط 2مم', hex: '#CE9F73' },
-  { code: 'SAV-M11', name: 'رمادي متوسط 2مم', hex: '#9A9D9C' },
-  { code: 'SAV-F02', name: 'ساحلي ناعم 1مم', hex: '#EAE3D3' },
-  { code: 'SAV-F08', name: 'زيتوني ناعم 1مم', hex: '#8E937B' },
-  { code: 'SAV-C10', name: 'أردوازي خشن', hex: '#747978' },
-] as const;
+const SAVETO_PREVIEW_CHIPS: PreviewChip[] = [
+  { code: 'SAV-C01 White', name: 'أبيض سافياتو', hex: '#F3F1EC' },
+  { code: 'SAV-C03 Sandstone', name: 'حجر رملي خشن', hex: '#DFCFAF' },
+  { code: 'SAV-C06 Desert Gold', name: 'ذهبي صحراوي خشن', hex: '#D5AE78' },
+  { code: 'SAV-C12 Olive Stone', name: 'زيتوني حجري خشن', hex: '#898F76' },
+  { code: 'SAV-M06 Sahara Ochre', name: 'مغرة صحراوية متوسط', hex: '#CEA06B' },
+  { code: 'SAV-F06 Apricot Glow', name: 'مشمشي هادئ ناعم', hex: '#E4B899' },
+];
 
-const SCIB_PREVIEW_CHIPS = [
-  { code: 'L181', name: 'White Sugar', hex: '#E7ECEB' },
-  { code: '9436', name: 'Air Breeze', hex: '#F3EDE8' },
-  { code: '8620', name: 'White Clay', hex: '#F3E3D7' },
-  { code: '7300', name: 'Jet Stream', hex: '#E2E8E5' },
-  { code: 'L139', name: 'Blush', hex: '#F7EBE0' },
-  { code: '7348', name: 'Spring Dew', hex: '#E0EAE6' },
-  { code: '5184', name: 'Macadamia', hex: '#F0E5D6' },
-  { code: '7156', name: 'Lavender Lace', hex: '#ECE6E4' },
-] as const;
+const SCIB_PREVIEW_CHIPS: PreviewChip[] = [
+  { code: 'L181', name: 'أبيض جليدي', hex: '#E7ECEB' },
+  { code: '7877', name: 'ذهبي ترابي', hex: '#BE9540' },
+  { code: '8063', name: 'مرجاني ناعم', hex: '#F29495' },
+  { code: 'X138', name: 'بنفسجي ملكي', hex: '#8E537F' },
+  { code: '2425', name: 'نعناعي هادئ', hex: '#D9E5D5' },
+  { code: 'X225', name: 'زيتوني ذهبي', hex: '#AF9E36' },
+];
 
-const CMB_PREVIEW_CHIPS = [
-  { code: '347', name: 'كراميل مارمكس', hex: '#A95F2B' },
-  { code: '642', name: 'برتقالي S40', hex: '#F36F21' },
-  { code: '022', name: 'أوكر مارمكس', hex: '#C69024' },
-  { code: '421', name: 'أحمر S40', hex: '#DA2128' },
-  { code: '466', name: 'رويال بلو', hex: '#023F88' },
-  { code: 'CMB 11', name: 'ألواني زمردي', hex: '#009D46' },
-  { code: 'KEMA-GR-SD', name: 'كيما جرافياتو رملي', hex: '#DFCFAF' },
-  { code: 'CASHO', name: 'كاشو ذهبي', hex: '#C29B4E' },
-] as const;
+const CMB_PREVIEW_CHIPS: PreviewChip[] = [
+  { code: 'KEMLUX-W', name: 'كيم لوكس أبيض', hex: '#F6F6F3' },
+  { code: '347', name: 'تراكوتا دافئ', hex: '#A95F2B' },
+  { code: 'CMB 11', name: 'أخضر زمردي', hex: '#009D46' },
+  { code: 'CMB-MIX-04', name: 'رمادي لؤلؤي دافئ', hex: '#CFC9BF' },
+  { code: 'DARY-SAND', name: 'داري لايف رملي', hex: '#D7BE98' },
+  { code: 'DECO-GOLD', name: 'ديكوراتيف ذهبي', hex: '#C7A14A' },
+];
 
 function FeatureIcon({ icon }: { icon: StoreFeature['icon'] }) {
   switch (icon) {
@@ -711,425 +705,9 @@ export const Storefront: React.FC<StorefrontProps> = ({
                           )
                         )}
                       </div>
-
-                      {section.id === 'cat_glc' && config.visibility.colorStudio && (
-                        <div className="rounded-2xl bg-slate-900 text-white p-4 sm:p-5 border border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                          <div className="space-y-1 min-w-0">
-                            <div className="text-[11px] font-bold text-amber-400">
-                              GLC PAINTS · تلوين بالكمبيوتر · 132 لون من كارتيلا بلاتين
-                            </div>
-                            <h3 className="text-sm sm:text-base font-extrabold text-white">
-                              استعرض جميع ألوان GLC بأكوادها وجرّبها مباشرة على الحائط
-                            </h3>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-3 shrink-0">
-                            <div className="flex items-center gap-1.5">
-                              {GLC_PREVIEW_CHIPS.map((chip) => (
-                                <button
-                                  key={chip.code}
-                                  type="button"
-                                  onClick={() => onOpenGlcColors('glc')}
-                                  title={`معاينة لون GLC ${chip.code} على الحائط`}
-                                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-white/25 hover:scale-110 transition-transform cursor-pointer shrink-0"
-                                  style={{ backgroundColor: chip.hex }}
-                                  aria-label={`معاينة لون GLC ${chip.code}`}
-                                />
-                              ))}
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => onOpenGlcColors('glc')}
-                              className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                            >
-                              <Palette className="w-4 h-4" />
-                              <span>معاينة الحائط وأكواد GLC</span>
-                            </button>
-                          </div>
-                        </div>
-                      )}
-
-                      {section.id === 'cat_jotun' && config.visibility.colorStudio && (
-                        <div className="rounded-2xl bg-slate-900 text-white p-4 sm:p-5 border border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                          <div className="space-y-1 min-w-0">
-                            <div className="text-[11px] font-bold text-amber-400">
-                              JOTUN EGYPT · تلوين بالكمبيوتر · 994 لون جوتن داخلي معتمد
-                            </div>
-                            <h3 className="text-sm sm:text-base font-extrabold text-white">
-                              استعرض ألوان جوتن (JOTUN) بأكوادها وجرّبها مباشرة على الحائط
-                            </h3>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-3 shrink-0">
-                            <div className="flex items-center gap-1.5">
-                              {JOTUN_PREVIEW_CHIPS.map((chip) => (
-                                <button
-                                  key={chip.code}
-                                  type="button"
-                                  onClick={() => onOpenGlcColors('jotun')}
-                                  title={`معاينة جوتن ${chip.code} (${chip.name}) على الحائط`}
-                                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-white/25 hover:scale-110 transition-transform cursor-pointer shrink-0"
-                                  style={{ backgroundColor: chip.hex }}
-                                  aria-label={`معاينة جوتن ${chip.code} ${chip.name}`}
-                                />
-                              ))}
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => onOpenGlcColors('jotun')}
-                              className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                            >
-                              <Palette className="w-4 h-4" />
-                              <span>معاينة الحائط وأكواد جوتن</span>
-                            </button>
-                          </div>
-                        </div>
-                      )}
-
-                      {section.id === 'cat_sipes' && config.visibility.colorStudio && (
-                        <div className="rounded-2xl bg-slate-900 text-white p-4 sm:p-5 border border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                          <div className="space-y-1 min-w-0">
-                            <div className="text-[11px] font-bold text-amber-400">
-                              SIPES PAINTS · 344 لون · بلاستيك · لاكيه · جرافيـاتو · دوكو NC · إيبوكسي · طرق
-                            </div>
-                            <h3 className="text-sm sm:text-base font-extrabold text-white">
-                              استعرض جميع أقسام وألوان سايبس (SIPES) بأكوادها وجرّبها على الحائط
-                            </h3>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-3 shrink-0">
-                            <div className="flex items-center gap-1.5">
-                              {SIPES_PREVIEW_CHIPS.map((chip) => (
-                                <button
-                                  key={chip.code}
-                                  type="button"
-                                  onClick={() => onOpenGlcColors('sipes')}
-                                  title={`معاينة سايبس ${chip.code} (${chip.name}) على الحائط`}
-                                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-white/25 hover:scale-110 transition-transform cursor-pointer shrink-0"
-                                  style={{ backgroundColor: chip.hex }}
-                                  aria-label={`معاينة سايبس ${chip.code} ${chip.name}`}
-                                />
-                              ))}
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => onOpenGlcColors('sipes')}
-                              className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                            >
-                              <Palette className="w-4 h-4" />
-                              <span>معاينة الحائط وأقسام سايبس</span>
-                            </button>
-                          </div>
-                        </div>
-                      )}
-
-                      {section.id === 'cat_saveto' && config.visibility.colorStudio && (
-                        <div className="rounded-2xl bg-slate-900 text-white p-4 sm:p-5 border border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                          <div className="space-y-1 min-w-0">
-                            <div className="text-[11px] font-bold text-amber-400">
-                              SAVETO VETO · 36 لون جرافيـاتو واجهات · خشن 3مم · متوسط 2مم · ناعم 1مم
-                            </div>
-                            <h3 className="text-sm sm:text-base font-extrabold text-white">
-                              جرّب ألوان سافياتو وفيتوتاتش سافيتو (خشن ومتوسط وناعم) على واجهة خارجية
-                            </h3>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-3 shrink-0">
-                            <div className="flex items-center gap-1.5">
-                              {SAVETO_PREVIEW_CHIPS.map((chip) => (
-                                <button
-                                  key={chip.code}
-                                  type="button"
-                                  onClick={() => onOpenGlcColors('saveto')}
-                                  title={`معاينة سافيتو ${chip.code} (${chip.name}) على الواجهة`}
-                                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-white/25 hover:scale-110 transition-transform cursor-pointer shrink-0"
-                                  style={{ backgroundColor: chip.hex }}
-                                  aria-label={`معاينة سافيتو ${chip.code} ${chip.name}`}
-                                />
-                              ))}
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => onOpenGlcColors('saveto')}
-                              className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                            >
-                              <Palette className="w-4 h-4" />
-                              <span>معاينة جرافيـاتو سافيتو (خشن/متوسط/ناعم)</span>
-                            </button>
-                          </div>
-                        </div>
-                      )}
-
-                      {section.id === 'cat_scib' && config.visibility.colorStudio && (
-                        <div className="rounded-2xl bg-slate-900 text-white p-4 sm:p-5 border border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                          <div className="space-y-1 min-w-0">
-                            <div className="text-[11px] font-bold text-amber-400">
-                              SCIB PAINTS · تلوين بالكمبيوتر · 2,221 لون سكيب رسمي في 11 عائلة لونية
-                            </div>
-                            <h3 className="text-sm sm:text-base font-extrabold text-white">
-                              استعرض جميع ألوان سكيب (SCIB) بأكوادها وجرّبها مباشرة على الحائط أو الواجهة
-                            </h3>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-3 shrink-0">
-                            <div className="flex items-center gap-1.5">
-                              {SCIB_PREVIEW_CHIPS.map((chip) => (
-                                <button
-                                  key={chip.code}
-                                  type="button"
-                                  onClick={() => onOpenGlcColors('scib')}
-                                  title={`معاينة سكيب ${chip.code} (${chip.name}) على الحائط`}
-                                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-white/25 hover:scale-110 transition-transform cursor-pointer shrink-0"
-                                  style={{ backgroundColor: chip.hex }}
-                                  aria-label={`معاينة سكيب ${chip.code} ${chip.name}`}
-                                />
-                              ))}
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => onOpenGlcColors('scib')}
-                              className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                            >
-                              <Palette className="w-4 h-4" />
-                              <span>معاينة الحائط وألوان سكيب (2221 لون)</span>
-                            </button>
-                          </div>
-                        </div>
-                      )}
-
-                      {section.id === 'cat_cmb' && config.visibility.colorStudio && (
-                        <div className="rounded-2xl bg-slate-900 text-white p-4 sm:p-5 border border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                          <div className="space-y-1 min-w-0">
-                            <div className="text-[11px] font-bold text-amber-400">
-                              CMB EGYPT · 7 أقسام بمنتجاتها (مارمكس S40 · ألواني · كيما جرافياتو · الديكوري · كيمابوكسي · فيرونا)
-                            </div>
-                            <h3 className="text-sm sm:text-base font-extrabold text-white">
-                              استعرض ألوان ومنتجات كيماويات البناء الحديث CMB بالكمبيوتر ومعاينة الحائط والواجهة
-                            </h3>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-3 shrink-0">
-                            <div className="flex items-center gap-1.5">
-                              {CMB_PREVIEW_CHIPS.map((chip) => (
-                                <button
-                                  key={chip.code}
-                                  type="button"
-                                  onClick={() => onOpenGlcColors('cmb')}
-                                  title={`معاينة CMB ${chip.code} (${chip.name})`}
-                                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-white/25 hover:scale-110 transition-transform cursor-pointer shrink-0"
-                                  style={{ backgroundColor: chip.hex }}
-                                  aria-label={`معاينة CMB ${chip.code} ${chip.name}`}
-                                />
-                              ))}
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => onOpenGlcColors('cmb')}
-                              className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                            >
-                              <Palette className="w-4 h-4" />
-                              <span>معاينة ألوان ومنتجات CMB</span>
-                            </button>
-                          </div>
-                        </div>
-                      )}
                     </div>
                   ))
                 )}
-
-                {config.visibility.colorStudio && (
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    <div className="rounded-2xl bg-slate-900 text-white p-4 sm:p-5 border border-amber-400/50 flex flex-col justify-between gap-4">
-                      <div className="space-y-1.5 min-w-0">
-                        <div className="text-[11px] font-bold text-amber-400">
-                          جرافيـاتو ليزر · 6 صور أصلية (1002 – 1220) · خشن · وسط · ناعم
-                        </div>
-                        <h3 className="text-sm sm:text-base font-extrabold text-white">
-                          كتالوج جرافيـاتو ليزر (110 كود) ومعاينة واجهة البيت
-                        </h3>
-                        <p className="text-xs text-slate-300 leading-relaxed">
-                          استعرض 6 لوحات ليزر أصلية بأكوادها وشاهد الملمس الخشن والوسط والناعم والليزر على واجهة البيت.
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-1.5">
-                          {[
-                            { code: '1004', hex: '#BDBAB0' },
-                            { code: '1016', hex: '#BFB690' },
-                            { code: '1046', hex: '#C4967E' },
-                            { code: '1052', hex: '#B5A576' },
-                            { code: '1118', hex: '#1D7D9E' },
-                            { code: '1198', hex: '#172C59' },
-                          ].map((chip) => (
-                            <button
-                              key={chip.code}
-                              type="button"
-                              onClick={() => onOpenGlcColors('graffiato_laser')}
-                              className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-white/25 hover:scale-110 transition-transform cursor-pointer shrink-0"
-                              style={{ backgroundColor: chip.hex }}
-                              aria-label={`معاينة جرافيـاتو ليزر ${chip.code}`}
-                            />
-                          ))}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => onOpenGlcColors('graffiato_laser')}
-                          className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                        >
-                          <Palette className="w-4 h-4" />
-                          <span>فتح جرافيـاتو ليزر (6 صور)</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl bg-slate-900 text-white p-4 sm:p-5 border border-slate-800 flex flex-col justify-between gap-4">
-                      <div className="space-y-1.5 min-w-0">
-                        <div className="text-[11px] font-bold text-amber-400">
-                          جرافيـاتو بدون ليزر · 6 صور أصلية (90 كود) · خشن · وسط · ناعم
-                        </div>
-                        <h3 className="text-sm sm:text-base font-extrabold text-white">
-                          كتالوج جرافيـاتو بدون ليزر (جوتاشيلد · مارفكس · جيماتكس · ماربل)
-                        </h3>
-                        <p className="text-xs text-slate-300 leading-relaxed">
-                          تصفح اللوحات الـ 6 الأصلية وجرّب الملمس الخشن والوسط والناعم على واجهة البيت مباشرة.
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-1.5">
-                          {[
-                            { code: '6050', hex: '#DBD7C4' },
-                            { code: '6064', hex: '#BD603A' },
-                            { code: 'R50', hex: '#DFD6B9' },
-                            { code: 'X11', hex: '#D4BF78' },
-                            { code: '5001', hex: '#DDD0AE' },
-                            { code: '5055', hex: '#53AF55' },
-                          ].map((chip) => (
-                            <button
-                              key={chip.code}
-                              type="button"
-                              onClick={() => onOpenGlcColors('graffiato_classic')}
-                              className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-white/25 hover:scale-110 transition-transform cursor-pointer shrink-0"
-                              style={{ backgroundColor: chip.hex }}
-                              aria-label={`معاينة جرافيـاتو بدون ليزر ${chip.code}`}
-                            />
-                          ))}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => onOpenGlcColors('graffiato_classic')}
-                          className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-white hover:bg-slate-100 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                        >
-                          <Palette className="w-4 h-4 text-slate-800" />
-                          <span>فتح جرافيـاتو بدون ليزر (6 صور)</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Dedicated Futec Newtec 2025 & PS Mlkawy 2026 Standalone Moulding Catalogs */}
-                {config.visibility.colorStudio && (
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    <div className="rounded-2xl bg-slate-900 text-white p-4 sm:p-5 border border-amber-400/40 flex flex-col justify-between gap-4">
-                      <div className="space-y-1.5 min-w-0">
-                        <div className="text-[11px] font-bold text-amber-400">
-                          فيوتك NEWTEC 2025 · 10 أقسام · 162 كود وشكل · معاينة على 8 غرف وحيطة
-                        </div>
-                        <h3 className="text-sm sm:text-base font-extrabold text-white">
-                          كتالوج فيوتك نيوتك 2025 الرسمي (كرانيش · بانوهات · بديل خشب WP · 3D · صرر)
-                        </h3>
-                        <p className="text-xs text-slate-300 leading-relaxed">
-                          اختر الكود من الفيوتك واعرضه مباشرة داخل الصالون، الركنة، غرفة النوم، الأطفال، المطبخ، الحمام، الحائط أو الواجهة.
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex flex-wrap items-center gap-1.5 font-mono-nums text-[10px] font-bold text-amber-300">
-                          <span className="px-2 py-1 rounded bg-slate-800 border border-slate-700">K217</span>
-                          <span className="px-2 py-1 rounded bg-slate-800 border border-slate-700">M150</span>
-                          <span className="px-2 py-1 rounded bg-slate-800 border border-slate-700">WP1</span>
-                          <span className="px-2 py-1 rounded bg-slate-800 border border-slate-700">3D5</span>
-                          <span className="px-2 py-1 rounded bg-slate-800 border border-slate-700">R21</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => onOpenGlcColors('futec_newtec')}
-                          className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                        >
-                          <Palette className="w-4 h-4" />
-                          <span>فتح كتالوج فيوتك NEWTEC 2025</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl bg-slate-900 text-white p-4 sm:p-5 border border-slate-800 flex flex-col justify-between gap-4">
-                      <div className="space-y-1.5 min-w-0">
-                        <div className="text-[11px] font-bold text-amber-400">
-                          PS ملكاوي جروب 2026 · 20 كود RT ARTEC · معاينة مباشرة على الغرف
-                        </div>
-                        <h3 className="text-sm sm:text-base font-extrabold text-white">
-                          كتالوج بانوهات وكرانيش ووزر PS عالية الكثافة (RT02 – RT121)
-                        </h3>
-                        <p className="text-xs text-slate-300 leading-relaxed">
-                          جميع أشكال البانوهات والكرانيش وبيت النور والوزر وزوايا PS بالكمبيوتر ومعاينتها فوراً على أي غرفة أو حيطة.
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex flex-wrap items-center gap-1.5 font-mono-nums text-[10px] font-bold text-slate-200">
-                          <span className="px-2 py-1 rounded bg-slate-800 border border-slate-700">RT02</span>
-                          <span className="px-2 py-1 rounded bg-slate-800 border border-slate-700">RT09</span>
-                          <span className="px-2 py-1 rounded bg-slate-800 border border-slate-700">RT020</span>
-                          <span className="px-2 py-1 rounded bg-slate-800 border border-slate-700">RT07</span>
-                          <span className="px-2 py-1 rounded bg-slate-800 border border-slate-700">RT32</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => onOpenGlcColors('ps_mlkawy')}
-                          className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-white hover:bg-slate-100 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                        >
-                          <Palette className="w-4 h-4 text-slate-800" />
-                          <span>فتح كتالوج بانوهات PS</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {config.visibility.colorStudio &&
-                  !homeCategorySections.some(
-                    (s) =>
-                      s.id === 'cat_jotun' ||
-                      s.id === 'cat_sipes' ||
-                      s.id === 'cat_saveto' ||
-                      s.id === 'cat_scib' ||
-                      s.id === 'cat_cmb'
-                  ) && (
-                    <div className="space-y-3">
-                      <div className="rounded-2xl bg-slate-900 text-white p-4 sm:p-5 border border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                        <div className="space-y-1 min-w-0">
-                          <div className="text-[11px] font-bold text-amber-400">
-                            JOTUN · SIPES · SCIB · CMB · SAVETO · استوديو كمبيوتر الألوان والواجهات
-                          </div>
-                          <h3 className="text-sm sm:text-base font-extrabold text-white">
-                            استعرض ألوان جوتن وسكيب وسايبس وCMB وسافيتو بأكوادها وجرّبها مباشرة على الحائط أو الواجهة
-                          </h3>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => onOpenGlcColors('jotun')}
-                          className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                        >
-                          <Palette className="w-4 h-4" />
-                          <span>فتح كمبيوتر الألوان</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
               </section>
             </motion.div>
           )}
@@ -1563,7 +1141,7 @@ export const Storefront: React.FC<StorefrontProps> = ({
                               onClick={onOpenColorStudio}
                               className="min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap text-blue-700 hover:bg-white transition-colors cursor-pointer"
                             >
-                              كمبيوتر الألوان
+                              الكتالوجات
                             </button>
                           )}
                         </div>
@@ -1807,7 +1385,7 @@ export const Storefront: React.FC<StorefrontProps> = ({
                         className="min-h-[44px] inline-flex items-center justify-center gap-2 mowan-btn-bevel bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white px-5 py-2.5 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
                       >
                         <Palette className="w-4 h-4 text-amber-400 shrink-0" />
-                        <span>كمبيوتر الألوان</span>
+                        <span>الكتالوجات والألوان</span>
                       </button>
                     )}
                     <PWAInstallButton />
@@ -2066,35 +1644,35 @@ export const Storefront: React.FC<StorefrontProps> = ({
                 onClick={() => onOpenGlcColors('glc')}
                 className="hover:text-amber-400 cursor-pointer py-1"
               >
-                كمبيوتر ألوان GLC
+                ألوان GLC
               </button>
               <button
                 type="button"
                 onClick={() => onOpenGlcColors('jotun')}
                 className="hover:text-amber-400 cursor-pointer py-1"
               >
-                كمبيوتر ألوان جوتن
+                ألوان جوتن
               </button>
               <button
                 type="button"
                 onClick={() => onOpenGlcColors('sipes')}
                 className="hover:text-amber-400 cursor-pointer py-1"
               >
-                كمبيوتر ألوان سايبس
+                ألوان سايبس
               </button>
               <button
                 type="button"
                 onClick={() => onOpenGlcColors('scib')}
                 className="hover:text-amber-400 cursor-pointer py-1"
               >
-                كمبيوتر ألوان سكيب
+                ألوان سكيب
               </button>
               <button
                 type="button"
                 onClick={() => onOpenGlcColors('cmb')}
                 className="hover:text-amber-400 cursor-pointer py-1"
               >
-                كمبيوتر ألوان CMB
+                ألوان CMB
               </button>
               <button
                 type="button"
@@ -2119,14 +1697,28 @@ export const Storefront: React.FC<StorefrontProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => onOpenGlcColors('ps_mlkawy')}
+                onClick={() => onOpenGlcColors('ps_artec')}
                 className="hover:text-amber-400 cursor-pointer py-1"
               >
-                بانوهات PS ملكاوي
+                بانوهات وكرانيش PS
               </button>
               <button
                 type="button"
-                onClick={onOpenColorStudio}
+                onClick={() => onOpenGlcColors('wallpapers')}
+                className="hover:text-amber-400 cursor-pointer py-1"
+              >
+                كتالوجات ورق الحائط
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenGlcColors('decor_wood_ps')}
+                className="hover:text-amber-400 cursor-pointer py-1"
+              >
+                كتالوجات الديكور
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenGlcColors('glc')}
                 className="hover:text-amber-400 cursor-pointer py-1"
               >
                 الكتالوجات
@@ -2212,7 +1804,7 @@ export const Storefront: React.FC<StorefrontProps> = ({
           }`}
         >
           <Palette className="w-4 h-4" />
-          <span>الألوان</span>
+          <span>الكتالوجات</span>
         </button>
         <button
           type="button"
