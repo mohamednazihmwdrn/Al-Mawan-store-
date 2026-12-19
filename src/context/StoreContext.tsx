@@ -126,6 +126,7 @@ interface StoreContextValue {
   deleteSubpage: (id: string) => Promise<void>;
   upsertProduct: (prod: Omit<Product, 'createdAt' | 'updatedAt'>, isNew: boolean) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
+  deleteProductsBulk: (ids: string[]) => Promise<number>;
   deleteAllProducts: () => Promise<void>;
   cleanAllProductsAndBanners: () => Promise<void>;
   upsertCatalog: (cat: Omit<ColorCatalog, 'createdAt' | 'updatedAt'>, isNew: boolean) => Promise<void>;
@@ -179,6 +180,59 @@ const LOCAL_GRAFFIATO_CATALOGS_V1_FLAG = 'mowan_graffiato_catalogs_v1';
 const CLOUD_GRAFFIATO_CATALOGS_V1_FLAG = 'mowan_cloud_graffiato_catalogs_v1';
 const LOCAL_FUTEC_CATALOGS_V1_FLAG = 'mowan_futec_catalogs_v1';
 const CLOUD_FUTEC_CATALOGS_V1_FLAG = 'mowan_cloud_futec_catalogs_v1';
+const DELETED_PRODUCT_IDS_KEY = 'mowan_deleted_product_ids_v1';
+
+function readDeletedProductIds(): Set<string> {
+  try {
+    const raw = localStorage.getItem(DELETED_PRODUCT_IDS_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.map(String)) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function recordDeletedProductIds(ids: string[]): void {
+  if (ids.length === 0) return;
+  try {
+    const current = readDeletedProductIds();
+    for (const id of ids) {
+      if (id) current.add(id);
+    }
+    localStorage.setItem(DELETED_PRODUCT_IDS_KEY, JSON.stringify(Array.from(current)));
+  } catch {
+    // Ignore storage error
+  }
+}
+
+function unrecordDeletedProductId(id: string): void {
+  try {
+    const current = readDeletedProductIds();
+    if (current.delete(id)) {
+      localStorage.setItem(DELETED_PRODUCT_IDS_KEY, JSON.stringify(Array.from(current)));
+    }
+  } catch {
+    // Ignore storage error
+  }
+}
+
+function markAllProductSeedFlags(): void {
+  try {
+    localStorage.setItem(LOCAL_GLC32_SEED_FLAG, '1');
+    localStorage.setItem(CLOUD_GLC32_SEED_FLAG, '1');
+    localStorage.setItem(LOCAL_GLC_BATCH2_SEED_FLAG, '1');
+    localStorage.setItem(CLOUD_GLC_BATCH2_SEED_FLAG, '1');
+    localStorage.setItem(LOCAL_GLC_BATCH3_SEED_FLAG, '1');
+    localStorage.setItem(CLOUD_GLC_BATCH3_SEED_FLAG, '1');
+    localStorage.setItem(LOCAL_MULTI_BRAND_SEED_V1_FLAG, '1');
+    localStorage.setItem(CLOUD_MULTI_BRAND_SEED_V1_FLAG, '1');
+    localStorage.setItem(LOCAL_MULTI_BRAND_SEED_V2_FLAG, '1');
+    localStorage.setItem(CLOUD_MULTI_BRAND_SEED_V2_FLAG, '1');
+  } catch {
+    // Ignore storage error
+  }
+}
 
 const PACHIN_SUBPAGE_PURGE_IDS = [
   'sub_pachin_enamel',
@@ -950,6 +1004,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           if (payload.eventType === 'DELETE') {
             const delId = String((payload.old as DbRow)?.id || '');
             setCloudProducts((prev) => prev.filter((p) => p.id !== delId));
+            setCart((prev) => prev.filter((item) => item.product.id !== delId));
           } else if (payload.new) {
             const mapped = mapProductFromDb(payload.new as DbRow);
             setCloudProducts((prev) =>
@@ -1054,7 +1109,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
           if (!existingErr && mounted) {
             const existingIds = new Set((existingRows || []).map((r) => String((r as DbRow).id)));
-            const missing = GLC_32_PRODUCTS.filter((p) => !existingIds.has(p.id));
+            const deletedIds = readDeletedProductIds();
+            const missing = GLC_32_PRODUCTS.filter(
+              (p) => !existingIds.has(p.id) && !deletedIds.has(p.id)
+            );
             if (missing.length > 0) {
               const { data: insertedRows, error: insErr } = await client
                 .from('products')
@@ -1104,7 +1162,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
           if (!batch2Err && mounted) {
             const existingIds = new Set((existingBatch2 || []).map((r) => String((r as DbRow).id)));
-            const missingBatch2 = GLC_BATCH2_PRODUCTS.filter((p) => !existingIds.has(p.id));
+            const deletedIds = readDeletedProductIds();
+            const missingBatch2 = GLC_BATCH2_PRODUCTS.filter(
+              (p) => !existingIds.has(p.id) && !deletedIds.has(p.id)
+            );
             if (missingBatch2.length > 0) {
               const { data: insertedRows, error: insErr } = await client
                 .from('products')
@@ -1235,7 +1296,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
           if (!batch3Err && mounted) {
             const existingIds = new Set((existingBatch3 || []).map((r) => String((r as DbRow).id)));
-            const missingBatch3 = GLC_BATCH3_PRODUCTS.filter((p) => !existingIds.has(p.id));
+            const deletedIds = readDeletedProductIds();
+            const missingBatch3 = GLC_BATCH3_PRODUCTS.filter(
+              (p) => !existingIds.has(p.id) && !deletedIds.has(p.id)
+            );
             if (missingBatch3.length > 0) {
               const { data: insertedRows, error: insErr } = await client
                 .from('products')
@@ -1306,7 +1370,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             const existingIds = new Set(
               (existingMultiRows || []).map((r) => String((r as DbRow).id))
             );
-            const missingMulti = sourceProds.filter((p) => !existingIds.has(p.id));
+            const deletedIds = readDeletedProductIds();
+            const missingMulti = sourceProds.filter(
+              (p) => !existingIds.has(p.id) && !deletedIds.has(p.id)
+            );
             let insertedProducts: Product[] = [];
             if (missingMulti.length > 0) {
               const { data: insRows, error: insMultiErr } = await client
@@ -1935,6 +2002,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       localStorage.setItem(CLOUD_GLC32_SEED_FLAG, '1');
       localStorage.setItem(CLOUD_GLC_BATCH2_SEED_FLAG, '1');
       localStorage.setItem(CLOUD_GLC_BATCH3_SEED_FLAG, '1');
+      const currentDeleted = readDeletedProductIds();
+      let changed = false;
+      for (const p of missing) {
+        if (currentDeleted.delete(p.id)) changed = true;
+      }
+      if (changed) {
+        localStorage.setItem(DELETED_PRODUCT_IDS_KEY, JSON.stringify(Array.from(currentDeleted)));
+      }
     } catch {
       // Ignore storage error
     }
@@ -2153,6 +2228,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       await materializeDefaultsIfUnseeded();
 
       if (!supabase || !isSupabaseConfigured) {
+        unrecordDeletedProductId(id);
         setCloudProducts((prev) => upsertItemInList(prev, next, isNew));
         return;
       }
@@ -2166,6 +2242,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         .from('products')
         .upsert(mapProductToDb(next), { onConflict: 'id' });
       if (error) throw normalizeSupabaseError(error.message);
+      unrecordDeletedProductId(id);
       setCloudProducts((prev) => upsertItemInList(prev, next, isNew));
     },
     [categories, cloudCategories, materializeDefaultsIfUnseeded]
@@ -2173,48 +2250,138 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const deleteProduct = useCallback(
     async (id: string) => {
-      const safeId = sanitizeId(id);
-      await materializeDefaultsIfUnseeded();
+      const targetId = id.trim();
+      if (!targetId) return;
+
       if (!supabase || !isSupabaseConfigured) {
-        setCloudProducts((prev) => prev.filter((p) => p.id !== safeId));
+        recordDeletedProductIds([targetId]);
+        markAllProductSeedFlags();
+        setCloudProducts((prev) => prev.filter((p) => p.id !== targetId));
+        setCart((prev) => prev.filter((item) => item.product.id !== targetId));
         return;
       }
+
+      if (!isVerifiedAdmin) {
+        throw new Error(CLOUD_AUTH_REQUIRED_MSG);
+      }
+
       const { data, error } = await supabase
         .from('products')
         .delete()
-        .eq('id', safeId)
+        .eq('id', targetId)
         .select('id');
       if (error) throw normalizeSupabaseError(error.message);
-      if ((!data || data.length === 0) && !isVerifiedAdmin) {
+
+      if (!data || data.length === 0) {
+        // Confirm row doesn't still exist (e.g., silent RLS block)
+        const { data: checkRow, error: checkErr } = await supabase
+          .from('products')
+          .select('id')
+          .eq('id', targetId)
+          .maybeSingle();
+        if (checkErr) throw normalizeSupabaseError(checkErr.message);
+        if (checkRow) {
+          throw new Error(CLOUD_AUTH_REQUIRED_MSG);
+        }
+      }
+
+      recordDeletedProductIds([targetId]);
+      setCloudProducts((prev) => prev.filter((p) => p.id !== targetId));
+      setCart((prev) => prev.filter((item) => item.product.id !== targetId));
+    },
+    [isVerifiedAdmin]
+  );
+
+  const deleteProductsBulk = useCallback(
+    async (ids: string[]) => {
+      const uniqueIds = Array.from(new Set(ids.map((x) => x.trim()).filter(Boolean)));
+      if (uniqueIds.length === 0) return 0;
+      const idSet = new Set(uniqueIds);
+
+      if (!supabase || !isSupabaseConfigured) {
+        recordDeletedProductIds(uniqueIds);
+        markAllProductSeedFlags();
+        setCloudProducts((prev) => prev.filter((p) => !idSet.has(p.id)));
+        setCart((prev) => prev.filter((item) => !idSet.has(item.product.id)));
+        return uniqueIds.length;
+      }
+
+      if (!isVerifiedAdmin) {
         throw new Error(CLOUD_AUTH_REQUIRED_MSG);
       }
-      setCloudProducts((prev) => prev.filter((p) => p.id !== safeId));
+
+      const { data, error } = await supabase
+        .from('products')
+        .delete()
+        .in('id', uniqueIds)
+        .select('id');
+      if (error) throw normalizeSupabaseError(error.message);
+
+      const deletedCount = data?.length ?? 0;
+      if (deletedCount === 0) {
+        const { data: stillThere, error: checkErr } = await supabase
+          .from('products')
+          .select('id')
+          .in('id', uniqueIds)
+          .limit(1);
+        if (checkErr) throw normalizeSupabaseError(checkErr.message);
+        if (stillThere && stillThere.length > 0) {
+          throw new Error(CLOUD_AUTH_REQUIRED_MSG);
+        }
+      }
+
+      recordDeletedProductIds(uniqueIds);
+      setCloudProducts((prev) => prev.filter((p) => !idSet.has(p.id)));
+      setCart((prev) => prev.filter((item) => !idSet.has(item.product.id)));
+      return deletedCount || uniqueIds.length;
     },
-    [isVerifiedAdmin, materializeDefaultsIfUnseeded]
+    [isVerifiedAdmin]
   );
 
   const deleteAllProducts = useCallback(async () => {
-    await materializeDefaultsIfUnseeded();
+    const currentIds = cloudProducts.map((p) => p.id);
     if (!supabase || !isSupabaseConfigured) {
+      recordDeletedProductIds(currentIds);
+      markAllProductSeedFlags();
       setCloudProducts([]);
+      setCart([]);
       return;
+    }
+    if (!isVerifiedAdmin) {
+      throw new Error(CLOUD_AUTH_REQUIRED_MSG);
     }
     const hadProducts = cloudProducts.length > 0;
     const { data, error } = await supabase.from('products').delete().neq('id', '').select('id');
     if (error) throw normalizeSupabaseError(error.message);
-    if (hadProducts && (!data || data.length === 0) && !isVerifiedAdmin) {
-      throw new Error(CLOUD_AUTH_REQUIRED_MSG);
+    if (hadProducts && (!data || data.length === 0)) {
+      const { data: stillThere, error: checkErr } = await supabase
+        .from('products')
+        .select('id')
+        .limit(1);
+      if (checkErr) throw normalizeSupabaseError(checkErr.message);
+      if (stillThere && stillThere.length > 0) {
+        throw new Error(CLOUD_AUTH_REQUIRED_MSG);
+      }
     }
+    recordDeletedProductIds(currentIds);
+    markAllProductSeedFlags();
     setCloudProducts([]);
-  }, [cloudProducts.length, isVerifiedAdmin, materializeDefaultsIfUnseeded]);
+    setCart([]);
+  }, [cloudProducts, isVerifiedAdmin]);
 
   const cleanAllProductsAndBanners = useCallback(async () => {
-    await materializeDefaultsIfUnseeded();
+    const currentIds = cloudProducts.map((p) => p.id);
     if (!supabase || !isSupabaseConfigured) {
+      recordDeletedProductIds(currentIds);
+      markAllProductSeedFlags();
       setCloudProducts([]);
       setCloudBanners([]);
       setCloudCatalogs([]);
+      setCart([]);
       return;
+    }
+    if (!isVerifiedAdmin) {
+      throw new Error(CLOUD_AUTH_REQUIRED_MSG);
     }
     const hadAny =
       cloudProducts.length > 0 || cloudBanners.length > 0 || cloudCatalogs.length > 0;
@@ -2231,15 +2398,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (hadAny && totalDeleted === 0 && !isVerifiedAdmin) {
       throw new Error(CLOUD_AUTH_REQUIRED_MSG);
     }
+    recordDeletedProductIds(currentIds);
+    markAllProductSeedFlags();
     setCloudProducts([]);
     setCloudBanners([]);
     setCloudCatalogs([]);
+    setCart([]);
   }, [
     cloudBanners.length,
     cloudCatalogs.length,
-    cloudProducts.length,
+    cloudProducts,
     isVerifiedAdmin,
-    materializeDefaultsIfUnseeded,
   ]);
 
   const upsertCatalog = useCallback(
@@ -2482,6 +2651,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         deleteSubpage,
         upsertProduct,
         deleteProduct,
+        deleteProductsBulk,
         deleteAllProducts,
         cleanAllProductsAndBanners,
         upsertCatalog,

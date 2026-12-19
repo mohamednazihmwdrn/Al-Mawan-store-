@@ -70,6 +70,7 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
     importGlcCatalogProducts,
     upsertProduct,
     deleteProduct,
+    deleteProductsBulk,
     deleteAllProducts,
     cleanAllProductsAndBanners,
     updateOrderStatus,
@@ -87,9 +88,12 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
   // Destructive root action confirmation modal state
-  const [confirmKind, setConfirmKind] = useState<'clean_all' | 'delete_all_products' | 'delete_product' | null>(null);
+  const [confirmKind, setConfirmKind] = useState<
+    'clean_all' | 'delete_all_products' | 'delete_product' | 'delete_selected_products' | null
+  >(null);
   const [targetProduct, setTargetProduct] = useState<Product | null>(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
 
   // Order & inquiry filters
   const [orderFilter, setOrderFilter] = useState<'all' | OrderStatus>('all');
@@ -130,10 +134,20 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
     }
   }, [categories, pCategoryId]);
 
+  useEffect(() => {
+    setSelectedProductIds((prev) => {
+      if (prev.length === 0) return prev;
+      const validIds = new Set(products.map((p) => p.id));
+      const next = prev.filter((id) => validIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [products]);
+
   const showToast = (msg: string) => {
     setToastMsg(msg);
     if (isCloudConfigured && !isVerifiedAdmin && msg.includes('تسجيل دخول السحابة')) {
       setShowCloudLogin(true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     window.setTimeout(() => setToastMsg(''), 5000);
   };
@@ -153,20 +167,43 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
     setConfirmKind('delete_product');
   };
 
+  const requestDeleteSelectedProducts = () => {
+    if (selectedProductIds.length === 0) return;
+    setTargetProduct(null);
+    setConfirmKind('delete_selected_products');
+  };
+
+  const toggleSelectProduct = (id: string) => {
+    setSelectedProductIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
   const executeConfirmedAction = async () => {
     if (!confirmKind) return;
     setConfirmLoading(true);
     try {
       if (confirmKind === 'clean_all') {
         await cleanAllProductsAndBanners();
+        setSelectedProductIds([]);
         resetProductForm();
         showToast('تم تنظيف الموقع بالكامل وحذف جميع المنتجات والبنرات والكتالوجات نهائياً!');
       } else if (confirmKind === 'delete_all_products') {
         await deleteAllProducts();
+        setSelectedProductIds([]);
         resetProductForm();
         showToast('تم حذف جميع المنتجات نهائياً من المتجر وقاعدة البيانات!');
+      } else if (confirmKind === 'delete_selected_products') {
+        const idsToDelete = [...selectedProductIds];
+        const deletedCount = await deleteProductsBulk(idsToDelete);
+        setSelectedProductIds([]);
+        if (editingProductId && idsToDelete.includes(editingProductId)) {
+          resetProductForm();
+        }
+        showToast(`تم حذف ${deletedCount} منتج نهائياً من المتجر والسلة.`);
       } else if (confirmKind === 'delete_product' && targetProduct) {
         await deleteProduct(targetProduct.id);
+        setSelectedProductIds((prev) => prev.filter((id) => id !== targetProduct.id));
         if (editingProductId === targetProduct.id) {
           resetProductForm();
         }
@@ -368,6 +405,29 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
       return true;
     });
   }, [products, prodSearch, prodCatFilter]);
+
+  const currentEditingProduct = useMemo(
+    () => (editingProductId ? products.find((p) => p.id === editingProductId) || null : null),
+    [products, editingProductId]
+  );
+
+  const visibleProductIds = useMemo(
+    () => filteredProducts.map((p) => p.id),
+    [filteredProducts]
+  );
+
+  const allVisibleSelected =
+    visibleProductIds.length > 0 &&
+    visibleProductIds.every((id) => selectedProductIds.includes(id));
+
+  const toggleSelectAllVisible = () => {
+    if (allVisibleSelected) {
+      const visibleSet = new Set(visibleProductIds);
+      setSelectedProductIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+    } else {
+      setSelectedProductIds((prev) => Array.from(new Set([...prev, ...visibleProductIds])));
+    }
+  };
 
   const currentCatSubpages = useMemo(
     () => subpages.filter((s) => s.categoryId === pCategoryId),
@@ -1264,17 +1324,30 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
                   </div>
                 </details>
 
-                <button
-                  type="submit"
-                  disabled={pSaving}
-                  className="w-full rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white py-3.5 text-sm font-extrabold cursor-pointer"
-                >
-                  {pSaving
-                    ? 'جاري النشر الفوري...'
-                    : editingProductId
-                      ? 'حفظ تعديلات المنتج ونشرها فوراً'
-                      : 'نشر المنتج وإضافته للمتجر'}
-                </button>
+                <div className="flex flex-col sm:flex-row gap-2.5">
+                  <button
+                    type="submit"
+                    disabled={pSaving}
+                    className="flex-1 min-h-[48px] rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white py-3.5 text-sm font-extrabold cursor-pointer"
+                  >
+                    {pSaving
+                      ? 'جاري النشر الفوري...'
+                      : editingProductId
+                        ? 'حفظ تعديلات المنتج ونشرها فوراً'
+                        : 'نشر المنتج وإضافته للمتجر'}
+                  </button>
+                  {currentEditingProduct && (
+                    <button
+                      type="button"
+                      disabled={pSaving}
+                      onClick={() => requestDeleteSingleProduct(currentEditingProduct)}
+                      className="min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-5 py-3 text-sm font-extrabold cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      <span>حذف هذا المنتج نهائياً</span>
+                    </button>
+                  )}
+                </div>
               </div>
             </form>
 
@@ -1361,72 +1434,145 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
                 </select>
               </div>
 
-              {prodViewMode === 'cards' ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {filteredProducts.map((p) => (
-                    <div
-                      key={p.id}
-                      className="rounded-2xl border border-slate-200 p-4 flex flex-col justify-between space-y-3"
-                    >
-                      <div className="space-y-2">
-                        <div className="aspect-[4/3] rounded-xl bg-white border border-slate-100 overflow-hidden">
-                          <img
-                            src={p.imageUrl}
-                            alt={p.name}
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-contain p-1.5"
-                          />
-                        </div>
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-bold text-slate-500">{p.brandName || 'عام'}</span>
-                          <span className={p.available ? 'text-emerald-700 font-bold' : 'text-red-600 font-bold'}>
-                            {p.available ? 'متوفر' : 'غير متوفر'}
-                          </span>
-                        </div>
-                        <h4 className="text-sm font-bold text-slate-900">{p.name}</h4>
-                        <p className="font-mono-nums text-sm font-extrabold text-rose-600">
-                          {p.price !== null ? `EGP ${p.price.toFixed(2)}` : 'عند التواصل'}
-                        </p>
-                      </div>
+              {filteredProducts.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5">
+                  <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer select-none min-h-[36px]">
+                    <input
+                      type="checkbox"
+                      checked={allVisibleSelected}
+                      onChange={toggleSelectAllVisible}
+                      className="w-4 h-4 rounded accent-rose-600 cursor-pointer"
+                    />
+                    <span>
+                      {allVisibleSelected
+                        ? `إلغاء تحديد الظاهر (${visibleProductIds.length})`
+                        : `تحديد الكل (${visibleProductIds.length})`}
+                    </span>
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {selectedProductIds.length > 0 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedProductIds([])}
+                          className="min-h-[36px] rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 cursor-pointer"
+                        >
+                          إلغاء التحديد
+                        </button>
+                        <button
+                          type="button"
+                          onClick={requestDeleteSelectedProducts}
+                          className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 text-xs font-extrabold cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>حذف المحدد ({selectedProductIds.length})</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
 
-                      <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
-                        <button
-                          type="button"
-                          onClick={() => startEditProduct(p)}
-                          className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white py-2 text-xs font-bold cursor-pointer"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                          <span>تعديل</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            upsertProduct({ ...p, available: !p.available }, false).catch((err) =>
-                              showToast(err instanceof Error ? err.message : 'تعذر تحديث الحالة')
-                            );
-                          }}
-                          className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 cursor-pointer"
-                        >
-                          {p.available ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                          <span>{p.available ? 'إخفاء' : 'إتاحة'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => requestDeleteSingleProduct(p)}
-                          className="p-2 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 cursor-pointer"
-                          aria-label={`حذف ${p.name}`}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+              {filteredProducts.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 py-12 text-center space-y-2 text-slate-500">
+                  <Package className="w-10 h-10 mx-auto text-slate-300" />
+                  <p className="text-sm font-bold">لا توجد منتجات مطابقة للبحث أو القسم الحالي</p>
+                </div>
+              ) : prodViewMode === 'cards' ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredProducts.map((p) => {
+                    const isSelected = selectedProductIds.includes(p.id);
+                    return (
+                      <div
+                        key={p.id}
+                        className={`rounded-2xl border p-4 flex flex-col justify-between space-y-3 transition-colors ${
+                          isSelected
+                            ? 'border-rose-400 bg-rose-50/40'
+                            : 'border-slate-200 bg-white'
+                        }`}
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer select-none">
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => toggleSelectProduct(p.id)}
+                                aria-label={`تحديد ${p.name}`}
+                                className="w-4 h-4 rounded accent-rose-600 cursor-pointer"
+                              />
+                              <span>تحديد</span>
+                            </label>
+                            <span className={p.available ? 'text-emerald-700 font-bold text-xs' : 'text-red-600 font-bold text-xs'}>
+                              {p.available ? 'متوفر' : 'غير متوفر'}
+                            </span>
+                          </div>
+                          <div className="aspect-[4/3] rounded-xl bg-white border border-slate-100 overflow-hidden">
+                            <img
+                              src={p.imageUrl}
+                              alt={p.name}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-contain p-1.5"
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-bold text-slate-500">{p.brandName || 'عام'}</span>
+                          </div>
+                          <h4 className="text-sm font-bold text-slate-900">{p.name}</h4>
+                          <p className="font-mono-nums text-sm font-extrabold text-rose-600">
+                            {p.price !== null ? `EGP ${p.price.toFixed(2)}` : 'عند التواصل'}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                          <button
+                            type="button"
+                            onClick={() => startEditProduct(p)}
+                            className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 text-xs font-bold cursor-pointer"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>تعديل</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              upsertProduct({ ...p, available: !p.available }, false).catch((err) =>
+                                showToast(err instanceof Error ? err.message : 'تعذر تحديث الحالة')
+                              );
+                            }}
+                            className="min-h-[40px] inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 cursor-pointer"
+                          >
+                            {p.available ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                            <span>{p.available ? 'إخفاء' : 'إتاحة'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => requestDeleteSingleProduct(p)}
+                            className="min-h-[40px] inline-flex items-center justify-center gap-1 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 px-3 py-2 text-xs font-extrabold cursor-pointer"
+                            aria-label={`حذف ${p.name}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>حذف</span>
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-right text-sm">
                     <thead className="border-b border-slate-200 text-xs text-slate-500">
                       <tr>
+                        <th className="py-3 px-2 w-10">
+                          <input
+                            type="checkbox"
+                            checked={allVisibleSelected}
+                            onChange={toggleSelectAllVisible}
+                            aria-label="تحديد جميع المنتجات الظاهرة"
+                            className="w-4 h-4 rounded accent-rose-600 cursor-pointer"
+                          />
+                        </th>
                         <th className="py-3 px-2">المنتج</th>
                         <th className="py-3 px-2">الماركة</th>
                         <th className="py-3 px-2">السعر</th>
@@ -1435,32 +1581,53 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {filteredProducts.map((p) => (
-                        <tr key={p.id}>
-                          <td className="py-3 px-2 font-bold">{p.name}</td>
-                          <td className="py-3 px-2 text-slate-600">{p.brandName || '-'}</td>
-                          <td className="py-3 px-2 font-mono-nums font-bold">
-                            {p.price !== null ? `${p.price.toFixed(2)} ج.م` : 'عند التواصل'}
-                          </td>
-                          <td className="py-3 px-2">{p.available ? 'متوفر' : 'غير متوفر'}</td>
-                          <td className="py-3 px-2 flex gap-2">
-                            <button
-                              type="button"
-                              onClick={() => startEditProduct(p)}
-                              className="text-blue-600 font-bold text-xs cursor-pointer"
-                            >
-                              تعديل
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => requestDeleteSingleProduct(p)}
-                              className="text-red-600 font-bold text-xs cursor-pointer"
-                            >
-                              حذف
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
+                      {filteredProducts.map((p) => {
+                        const isSelected = selectedProductIds.includes(p.id);
+                        return (
+                          <tr key={p.id} className={isSelected ? 'bg-rose-50/40' : undefined}>
+                            <td className="py-3 px-2">
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => toggleSelectProduct(p.id)}
+                                aria-label={`تحديد ${p.name}`}
+                                className="w-4 h-4 rounded accent-rose-600 cursor-pointer"
+                              />
+                            </td>
+                            <td className="py-3 px-2 font-bold">{p.name}</td>
+                            <td className="py-3 px-2 text-slate-600">{p.brandName || '-'}</td>
+                            <td className="py-3 px-2 font-mono-nums font-bold">
+                              {p.price !== null ? `${p.price.toFixed(2)} ج.م` : 'عند التواصل'}
+                            </td>
+                            <td className="py-3 px-2">
+                              <span className={p.available ? 'text-emerald-700 font-bold text-xs' : 'text-red-600 font-bold text-xs'}>
+                                {p.available ? 'متوفر' : 'غير متوفر'}
+                              </span>
+                            </td>
+                            <td className="py-3 px-2">
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => startEditProduct(p)}
+                                  className="min-h-[36px] inline-flex items-center gap-1 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-1.5 text-blue-700 font-bold text-xs cursor-pointer"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                  <span>تعديل</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => requestDeleteSingleProduct(p)}
+                                  className="min-h-[36px] inline-flex items-center gap-1 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 px-2.5 py-1.5 text-red-700 font-extrabold text-xs cursor-pointer"
+                                  aria-label={`حذف ${p.name}`}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>حذف</span>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -1485,21 +1652,27 @@ export const OwnerDashboard: React.FC<OwnerDashboardProps> = ({
             ? 'تنظيف الموقع بالكامل نهائياً'
             : confirmKind === 'delete_all_products'
               ? 'حذف جميع المنتجات نهائياً'
-              : 'حذف المنتج نهائياً'
+              : confirmKind === 'delete_selected_products'
+                ? `حذف المنتجات المحددة (${selectedProductIds.length}) نهائياً`
+                : 'حذف المنتج نهائياً'
         }
         description={
           confirmKind === 'clean_all'
             ? `سيتم حذف جميع المنتجات (${products.length} منتج) وجميع البنرات (${banners.length} بنر) والكتالوجات (${catalogs.length}) من جذور قاعدة البيانات فوراً، ولن تظهر لأي عميل حتى تضيف منشورات جديدة.`
             : confirmKind === 'delete_all_products'
               ? `سيتم حذف جميع المنتجات (${products.length} منتج) نهائياً من الموقع وقاعدة البيانات لجميع العملاء على كافة الأجهزة.`
-              : `هل أنت متأكد من حذف "${targetProduct?.name || ''}" نهائياً من قاعدة البيانات؟ سيختفي فورياً عند جميع العملاء.`
+              : confirmKind === 'delete_selected_products'
+                ? `سيتم حذف ${selectedProductIds.length} منتج محدد نهائياً من المتجر وقاعدة البيانات وإزالتها من سلة التسوق فوراً.`
+                : `هل أنت متأكد من حذف "${targetProduct?.name || ''}" نهائياً من قاعدة البيانات؟ سيختفي فورياً عند جميع العملاء.`
         }
         confirmLabel={
           confirmKind === 'clean_all'
             ? 'نعم، نظّف الموقع بالكامل'
             : confirmKind === 'delete_all_products'
               ? 'نعم، احذف كل المنتجات'
-              : 'نعم، احذف نهائياً'
+              : confirmKind === 'delete_selected_products'
+                ? `نعم، احذف ${selectedProductIds.length} منتج`
+                : 'نعم، احذف نهائياً'
         }
         loading={confirmLoading}
         onConfirm={executeConfirmedAction}
